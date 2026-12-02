@@ -1074,7 +1074,7 @@ function coreRefHtml(q, opt = {}){
   const all = Object.entries(G.terms).map(([k, t]) => ({ k, ...t })).sort((a, b) => a.name.localeCompare(b.name));
   const hits = q ? all.filter(t => lc(t.name).includes(q) || lc(t.text).includes(q)).sort((a, b) => (lc(b.name).includes(q) - lc(a.name).includes(q)) || a.name.localeCompare(b.name)) : all;
   return hits.length ? hits.map(t => `<details class="srow"><summary><span class="sname">${esc(t.name)}</span>${starBtn("term:" + t.k, t.name)}</summary><div class="rich ruletext">${termRich(t.text, "t:" + t.k)}</div></details>`).join("")
-    : `<div class="small muted">No core rule matches "${esc(q)}". Your Core Rules PDF ends partway through the terrain section, so Ruins, Woods and Objective markers aren't included.</div>`;
+    : `<div class="small muted">No core rule matches "${esc(q)}". ${is11() ? "Try a shorter word, e.g. cover or charge." : "Your Core Rules PDF ends partway through the terrain section, so Ruins, Woods and Objective markers aren't included."}</div>`;
 }
 function showTerm(key){
   if (!G) return;
@@ -1900,13 +1900,21 @@ function openPrint(){
 
 /* ============ rules glossary: tap a keyword ============ */
 let G = null; // weapon abilities from the Core Rules (loaded from the glossary file)
+let G10 = null, G11 = null; // each edition's glossary; G is the one in use
+/* 11th edition rules summary, built in: weapon abilities and key Core Rules terms. Core abilities (Deep Strike, Leader…) are added from the loaded Wahapedia data. */
+const GL11 = {"format":"listforge-glossary","version":3,"edition":11,"source":"11th edition summary (core abilities from your Wahapedia files; other rules summarised from Wahapedia's 11th Core Rules)","weapon":{"assault":{"name":"Assault","text":"A unit that made an advance move this turn can still shoot, as long as it isn't engaged: it uses assault shooting and can only fire its [ASSAULT] weapons.","short":"Can shoot after Advancing"},"rapid fire":{"name":"Rapid Fire","text":"Rapid Fire X: if the target is within half this weapon's range, add X to its attacks.","short":"Extra attacks at half range"},"ignores cover":{"name":"Ignores Cover","text":"The target can't have the benefit of cover against attacks made with this weapon.","short":""},"twin-linked":{"name":"Twin-linked","text":"You can re-roll the wound roll for attacks made with this weapon.","short":"Re-roll wound rolls"},"pistol":{"name":"Pistol","text":"Works like Close-Quarters: a unit with Pistols can shoot while engaged (close-quarters shooting), targeting a unit it is engaged with.","short":"Can shoot while engaged"},"close-quarters":{"name":"Close-Quarters","text":"A unit with one or more [CLOSE-QUARTERS] weapons can use close-quarters shooting while engaged (if it didn't advance), and can target enemy units it is engaged with. Engaged MONSTER and VEHICLE models get -1 to hit unless they fire a Close-Quarters weapon at a unit they are engaged with.","short":"Can shoot while engaged"},"torrent":{"name":"Torrent","text":"Attacks made with this weapon automatically hit the target. Torrent weapons can't also have Indirect Fire or Precision.","short":"Auto-hits"},"lethal hits":{"name":"Lethal Hits","text":"Each critical hit (unmodified 6 to hit) can be chosen to automatically wound the target, skipping the wound roll.","short":"6s to hit auto-wound"},"lance":{"name":"Lance","text":"Add 1 to the wound roll if the attacking model's unit made a charge move this turn.","short":"+1 to wound on the charge"},"indirect fire":{"name":"Indirect Fire","text":"Using indirect shooting (unengaged, didn't advance), this weapon can target units that aren't visible. The target has the benefit of cover, hit rolls can't be re-rolled, and an unmodified hit roll of 1-5 fails (1-3 if your unit remained stationary and the target is visible to a friendly unit).","short":"Shoots without line of sight; hits on 6s (4+ if stationary and spotted)"},"precision":{"name":"Precision","text":"When these attacks are resolved, you can pick a visible CHARACTER allocation group in the target unit to take them, until the attacks are done or that group is destroyed.","short":"Can pick out an attached Character"},"blast":{"name":"Blast","text":"Blast X: add X attacks for every five models in the target unit (rounding down). Plain [BLAST] means X is 1. Blast weapons can't target a unit their unit is engaged with.","short":"+1 attack per 5 models in the target"},"melta":{"name":"Melta","text":"Melta X: if the target is within half this weapon's range, add X to its Damage.","short":"Extra damage at half range"},"heavy":{"name":"Heavy","text":"Add 1 to the hit roll if the unit is unengaged, wasn't set up this turn, and no model in it moved more than 3\" this turn.","short":"+1 to hit if it moved 3\" or less"},"hazardous":{"name":"Hazardous","text":"After the unit has resolved all its attacks, make a hazard roll for each Hazardous weapon it used: roll a D6, and on a 1-2 the unit suffers 1 mortal wound (3 if every model in the unit is a MONSTER or VEHICLE).","short":"Hazard roll after attacking: 1-2 hurts"},"devastating wounds":{"name":"Devastating Wounds","text":"A critical wound (unmodified 6 to wound, or the Anti- value) ends that attack's sequence: after normal damage, the target suffers mortal wounds equal to the attack's Damage. Each one can destroy at most one model; any excess is lost.","short":"6s to wound become mortal wounds"},"sustained hits":{"name":"Sustained Hits","text":"Sustained Hits X: each critical hit scores X additional hits.","short":"6s to hit score extra hits"},"extra attacks":{"name":"Extra Attacks","text":"The bearer makes attacks with this weapon in addition to any other weapons it fights with.","short":"Used on top of another melee weapon"},"anti":{"name":"Anti-","text":"Anti-X Y+: against a target with the X keyword, an unmodified wound roll of Y+ is a critical wound.","short":"Critical wounds on a lower roll against a keyword"},"cleave":{"name":"Cleave","text":"Cleave X: if all of this weapon's attacks target one unit, add X attacks for every five models in that unit (rounding down).","short":"Extra attacks against big units"},"psychic":{"name":"Psychic","text":"These are psychic attacks. You can ignore any or all modifiers to the BS or WS characteristic and to the hit roll.","short":"Can ignore hit modifiers"},"one shot":{"name":"One Shot","text":"This weapon can only be selected to make attacks once per battle.","short":"Fires once per battle"}},"terms":{"hit roll":{"name":"Hit roll","pattern":"Hit rolls?","cs":false,"text":"Roll one D6 for each attack. An unmodified 1 always fails and an unmodified 6 is a critical hit. Otherwise it hits if the result is equal to or greater than the attack's BS (ranged) or WS (melee). Hit rolls can never be modified by more than +1 or -1, and BS/WS can't be improved past 2+ or worsened past 6+."},"wound roll":{"name":"Wound roll","pattern":"Wound rolls?","cs":false,"text":"Roll one D6 for each hit. An unmodified 1 always fails and an unmodified 6 is a critical wound. Compare Strength to the target's Toughness:\n\nS is twice T or more: 2+\nS greater than T: 3+\nS equal to T: 4+\nS less than T: 5+\nS half T or less: 6+\n\nWound rolls can never be modified by more than +1 or -1."},"critical hit":{"name":"Critical hit","pattern":"Critical hits?","cs":false,"text":"An unmodified hit roll of 6 (unless a rule changes that). Critical hits are still hits, and trigger rules like Lethal Hits and Sustained Hits."},"critical wound":{"name":"Critical wound","pattern":"Critical wounds?","cs":false,"text":"An unmodified wound roll of 6 (or lower with Anti-). Critical wounds are still wounds, and trigger rules like Devastating Wounds."},"saving throw":{"name":"Save roll","pattern":"Saving throws?|Save rolls?","cs":false,"text":"The defending player sorts the target unit into allocation groups: one for each CHARACTER model, and one for each set of other models with the same W, Sv and invulnerable save. Non-CHARACTER groups (wounded ones first) take attacks before CHARACTER groups. One save roll is made per wounding attack; it is passed if it equals or beats the invulnerable save, or the Save after AP is applied. Save rolls are resolved from lowest to highest, and a wounded model must take the damage if possible."},"invulnerable save":{"name":"Invulnerable save","pattern":"Invulnerable saves?","cs":false,"text":"A save that ignores AP. A save roll succeeds if it is equal to or greater than the model's invulnerable save, even if the normal Save (after AP) would fail."},"benefit of cover":{"name":"Benefit of cover","pattern":"[Bb]enefit of [Cc]over","cs":false,"text":"Against a ranged attack, a unit has the benefit of cover if every model in it is INFANTRY, BEASTS or SWARM and is within a terrain area, or is not fully visible because of intervening terrain. The benefit of cover worsens the attack's BS by 1 (it no longer improves the save). Ignores Cover removes it; Stealth and Indirect Fire grant it."},"hidden":{"name":"Hidden","pattern":"[Hh]idden","cs":false,"text":"INFANTRY, BEASTS or SWARM models within a terrain area containing light or dense terrain are hidden, as long as their unit hasn't made a ranged attack this turn or last turn. Hidden models can only be seen by enemy models within their detection range (15\" unless a rule says otherwise). Gone to ground: hidden models concealed by dense terrain subtract 3\" from their detection range."},"obscuring":{"name":"Obscuring","pattern":"[Oo]bscuring","cs":false,"text":"Terrain areas with light or dense terrain are obscuring. If every line of sight between two models crosses one or more obscuring terrain areas, those models are not visible to each other."},"plunging fire":{"name":"Plunging fire","pattern":"[Pp]lunging [Ff]ire","cs":false,"text":"A ranged attack improves its BS by 1 if the attacker stands on terrain 3\" or more high, or has TOWERING and targets a unit within 12\". It doesn't affect attacks made by or targeting AIRCRAFT."},"modifiers":{"name":"Modifiers","pattern":"","cs":false,"text":"Hit rolls and wound rolls can never be modified by more than +1 or -1. BS and WS can't be better than 2+ or worse than 6+, and a Save can't be better than 2+. Re-rolls happen before modifiers, and a dice can never be re-rolled more than once."},"re-roll":{"name":"Re-roll","pattern":"[Rr]e-rolls?","cs":false,"text":"Re-rolls happen before any modifiers are applied, and you can never re-roll a dice more than once. If a roll is made by adding several dice together, re-roll all of them."},"battle-shock":{"name":"Battle-shock","pattern":"[Bb]attle-shock(?:ed)?(?: tests?)?","cs":false,"text":"In your Command phase, test each of your units that is battle-shocked or at or below half-strength: roll 2D6, and it passes if the total equals or beats its Leadership. A pass removes battle-shock; a fail makes the unit battle-shocked. While battle-shocked, a unit's OC is '-', it can't be targeted by Stratagems, and it can't start or complete actions."},"command phase":{"name":"Command phase","pattern":"Command phase","cs":false,"text":"Both players gain 1 CP. Then the active player makes battle-shock tests for each of their units that is battle-shocked or at or below half-strength."},"stratagems":{"name":"Stratagems","pattern":"","cs":false,"text":"Each player can use the same Stratagem only once per phase, and a unit generally can't be targeted by more than one Stratagem per phase. Battle-shocked units can't be targeted by Stratagems."},"engagement range":{"name":"Engaged","pattern":"[Ee]ngagement [Rr]ange|[Ee]ngaged","cs":false,"text":"Models within 2\" horizontally and 5\" vertically of an enemy model are engaged with it."},"unit coherency":{"name":"Unit coherency","pattern":"[Uu]nit [Cc]oherency|[Cc]oherency","cs":false,"text":"Each model must be within 2\" horizontally and 5\" vertically of at least one other model in its unit, and every model must also be within 9\" horizontally and 5\" vertically of every other model in its unit."},"normal move":{"name":"Normal move","pattern":"[Nn]ormal moves?","cs":false,"text":"An unengaged unit can move up to its Move characteristic, once per phase."},"advance":{"name":"Advance move","pattern":"[Aa]dvance(?: moves?| rolls?)?|[Aa]dvanced","cs":false,"text":"An unengaged unit rolls a D6 and adds it to its Move. Unless a rule says otherwise, it can't declare a charge or start an action that turn, and it can only shoot [ASSAULT] weapons."},"fall back":{"name":"Fall-back move","pattern":"[Ff]all(?:s)?[- ][Bb]ack(?: moves?)?|[Ff]ell [Bb]ack","cs":false,"text":"An engaged unit can move up to its Move. If it isn't battle-shocked it can make an Ordered Retreat; otherwise it must make a Desperate Escape, moving through enemies but making a hazard roll for each model (1-2 fails: 1 mortal wound, or 3 for MONSTER/VEHICLE) and a battle-shock roll if it isn't already battle-shocked."},"hazard roll":{"name":"Hazard roll","pattern":"[Hh]azard rolls?","cs":false,"text":"Roll one D6: on a 1-2 the roll fails and the unit suffers 1 mortal wound (3 if every model in the unit is a MONSTER or VEHICLE)."},"charge":{"name":"Charge","pattern":"[Cc]harge moves?|[Cc]harge rolls?","cs":false,"text":"Declare a charge against enemy units within 12\", then roll 2D6: that's the charge move's maximum distance. Every model must end closer to a charge target and engaged with every charge target if possible, and can't end engaged with units that aren't charge targets. Charging units gain Fights First for the turn."},"pile in":{"name":"Pile-in move","pattern":"[Pp]ile[- ]in(?: moves?)?","cs":false,"text":"Up to 3\". Engaged units pile in towards the enemies they're engaged with; other eligible units can pile in towards enemies within 5\"."},"consolidate":{"name":"Consolidation move","pattern":"[Cc]onsolidat(?:e|ion)(?: moves?)?","cs":false,"text":"Up to 3\" after fighting, as an ongoing, engaging or objective consolidation."},"fight phase":{"name":"Fight phase","pattern":"Fight phase","cs":false,"text":"Units pile in, then Fights First units fight, alternating between players, then the remaining eligible units fight. Unengaged units that are eligible can make an overrun fight with an extra pile-in move. Afterwards, units consolidate up to 3\"."},"strategic reserves":{"name":"Strategic reserves","pattern":"[Ss]trategic [Rr]eserves?","cs":false,"text":"Up to 50% of your points limit can start in reserves. They arrive with an ingress move, set up within 6\" of a battlefield edge and more than 8\" horizontally from all enemy units, normally from the second battle round."},"transports":{"name":"Transports","pattern":"[Ee]mbark(?:ed)?|[Dd]isembark(?:s|ed)?","cs":false,"text":"Units embark within 3\" of their transport. Rapid and tactical disembarks set up within 3\"; a combat disembark sets up within 6\" but leaves the unit battle-shocked."},"objective control":{"name":"Objective control","pattern":"[Oo]bjective [Cc]ontrol","cs":false,"text":"Each player adds up the OC of their models within range of an objective (3\" horizontally and 5\" vertically). The higher total controls it; a tie leaves it uncontrolled unless it is secured."},"close-quarters shooting":{"name":"Close-quarters shooting","pattern":"[Cc]lose-quarters shooting","cs":false,"text":"An engaged unit that didn't advance can shoot its [CLOSE-QUARTERS] (and Pistol) weapons, including at units it is engaged with. Engaged MONSTER and VEHICLE models get -1 to hit unless they fire a Close-Quarters weapon at a unit they're engaged with."}}};
+function gl11Built(){ const g = JSON.parse(JSON.stringify(GL11));
+  if (D && D.ed === 11) Object.values(D.abilities).filter(a => !a.faction_id && a.description).forEach(a => { const k = lc(a.name); if (g.terms[k]) return;
+    g.terms[k] = { name:a.name, pattern:a.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"), cs:false, text:plain(a.description).replace(new RegExp("^\\s*" + a.name.toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*[\\d.]*\\s*"), "") }; });
+  return g; }
+function syncGlossary(){ G = ED() === 11 ? (G11 || gl11Built()) : G10; TERMS = null; }
 function ruleKey(k){ return lc(k).replace(/[\[\]]/g, "").replace(/^anti-.*$/, "anti").replace(/\s*\d+\+?$/, "").replace(/\s*d\d+(\+\d+)?$/, "").replace(/\s+x$/, "").trim(); }
 function ruleFor(k){
   const key = ruleKey(k);
   if (G && G.weapon && G.weapon[key]) return { name: G.weapon[key].name, text: G.weapon[key].text, short: G.weapon[key].short, kind: "Weapon ability" };
   if (!D) return null;
   const a = Object.values(D.abilities).find(x => lc(x.name) === key);
-  if (a && a.description) return { name: a.name, text: plain(a.description).replace(new RegExp("^" + a.name.toUpperCase()), ""), kind: a.faction_id ? "Army rule" : "Core ability" };
+  if (a && a.description) return { name: a.name, text: plain(a.description).replace(new RegExp("^\\s*" + a.name.toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "").replace(/^\s*\d+(?:\.\d+)*\s*/, ""), kind: a.faction_id ? "Army rule" : "Core ability" };
   return null;
 }
 function showRule(k){
@@ -2598,7 +2606,7 @@ function viewRules(){
     const sw = opp ? `<div class="seg" role="group" aria-label="Whose list"><button data-act="briefwho" data-v="me" aria-pressed="${!S.briefOpp}">${esc(l ? l.name : "My list")}</button><button data-act="briefwho" data-v="opp" aria-pressed="${!!S.briefOpp}">Opponent: ${esc(opp.name)}</button></div>` : "";
     body = sw + (bl ? briefingHtml(bl) : `<div class="empty">Open one of your lists on the Lists tab and the briefing will study it for you.</div>`);
   } else if (S.rulesTab === "core") {
-    body = (is11() ? `<div class="small muted" style="margin-bottom:8px">This Core Rules reference is still the 10th edition one. Check the 11th edition Core Rules for changes (for example, cover is now -1 to hit).</div>` : "") + `<input type="search" id="coreq" data-in="coreq" placeholder="Search the Core Rules, e.g. cover, transport, charge" value="${esc(S.coreQ||"")}" aria-label="Search core rules"><div id="coreres">${coreRefHtml(S.coreQ)}</div>`;
+    body = (is11() && G && !G.importedAt ? `<div class="small muted" style="margin-bottom:8px">11th edition rules summary. Core abilities are from your Wahapedia files; the rest is summarised, so check the Core Rules for the exact wording.</div>` : "") + `<input type="search" id="coreq" data-in="coreq" placeholder="Search the Core Rules, e.g. cover, transport, charge" value="${esc(S.coreQ||"")}" aria-label="Search core rules"><div id="coreres">${coreRefHtml(S.coreQ)}</div>`;
   } else if (S.rulesTab === "marks") {
     body = `<div class="sec-h">Your bookmarks · ${S.marks.length}</div>` + marksHtml();
   } else if (S.rulesTab === "army") {
@@ -2942,6 +2950,9 @@ function weaponKw(w){
   const sh = d.match(/sustained hits (d?\d+)/); k.sustained = sh ? avgDice(sh[1]) : 0;
   const me = d.match(/melta (d?\d+)/); k.melta = me ? avgDice(me[1]) : 0;
   const rf = d.match(/rapid fire (d?\d+)/); k.rapid = rf ? avgDice(rf[1]) : 0;
+  const bx = d.match(/\bblast (d?\d+)/); k.blastX = bx ? avgDice(bx[1]) : 1;
+  const cl = d.match(/\bcleave (d?\d+)/); k.cleave = cl ? avgDice(cl[1]) : /\bcleave\b/.test(d) ? 1 : 0;
+  k.psychic = /\bpsychic\b/.test(d); k.indirect = /indirect fire/.test(d);
   [...d.matchAll(/anti-([a-z ]+?) (\d)\+/g)].forEach(m => k.anti.push({ kw:m[1].trim().toUpperCase(), n:+m[2] }));
   return k;
 }
@@ -2961,15 +2972,23 @@ function calcAttack(w, firing, tg, o = {}){
   const clamp1 = x => Math.max(-1, Math.min(1, x));
   let A = (avgDice(w.a) + (fx.aMod || 0)) * firing;
   if (k.rapid && o.half) A += k.rapid * firing;
-  if (k.blast) A += Math.floor(tg.models / 5) * firing;
+  if (k.blast) A += Math.floor(tg.models / 5) * (is11() ? k.blastX : 1) * firing;
+  if (is11() && k.cleave && melee) A += Math.floor(tg.models / 5) * k.cleave * firing; /* 11th: Cleave X adds X attacks per five models */
   const rrMax = (a, b) => a === "all" || b === "all" ? "all" : a === "1" || b === "1" ? "1" : "";
   const re = (p, mode) => mode === "all" ? p + (1 - p) * p : mode === "1" ? p + (1/6) * p : p;
   let hitP = 1, critP = 0, hitNeed = 0;
-  const cov11 = is11() && (o.cover || fx.cover) && !melee && !k.ignoresCover; /* 11th: cover is -1 to hit, not +1 to the save */
-  if (!k.torrent) { const mod = clamp1((k.heavy && o.still && !melee ? 1 : 0) - (cov11 ? 1 : 0) + (fx.hitMod || 0) + (fx.tgtHitMod && (!fx.tgtHitRanged || !melee) ? fx.tgtHitMod : 0));
-    hitNeed = Math.min(6, Math.max(2, (num(w.bs_ws) || 4) - mod));
+  const e11 = is11(), indir = e11 && k.indirect && o.indirect && !melee;
+  const cov11 = e11 && (o.cover || fx.cover || indir) && !melee && !k.ignoresCover; /* 11th: cover worsens BS by 1 instead of improving the save */
+  if (!k.torrent) {
+    let hm = (k.heavy && o.still && !melee ? 1 : 0) + (fx.hitMod || 0) + (fx.tgtHitMod && (!fx.tgtHitRanged || !melee) ? fx.tgtHitMod : 0);
+    let bsMod = e11 ? (cov11 ? 1 : 0) - (o.plunge && !melee ? 1 : 0) : 0;
+    if (e11 && k.psychic) { hm = Math.max(0, hm); bsMod = Math.min(0, bsMod); } /* Psychic: ignore the modifiers that hurt */
+    const mod = clamp1(hm);
+    const bs = Math.min(6, Math.max(2, (num(w.bs_ws) || 4) + bsMod));
+    hitNeed = Math.min(6, Math.max(2, bs - mod));
+    if (indir) hitNeed = Math.max(hitNeed, o.indirSeen ? 4 : 6); /* 11th Indirect Fire: unmodified 1-5 fail (1-3 if stationary and a friendly unit sees the target) */
     const critOn = fx.crit5 ? 5 : 6;
-    hitP = (7 - hitNeed) / 6; critP = (7 - critOn) / 6; hitP = Math.max(hitP, critP); const rr = rrMax(o.rrHit || "", fx.rrHit || "");
+    hitP = (7 - hitNeed) / 6; critP = (7 - critOn) / 6; hitP = Math.max(hitP, critP); const rr = indir ? "" : rrMax(o.rrHit || "", fx.rrHit || "");
     const hp2 = re(hitP, rr); critP = rr === "all" ? critP + (1 - hitP) * critP : rr === "1" ? critP + (1/6) * critP : critP; hitP = hp2; }
   let hits = A * hitP; const crits = A * critP;
   if (k.sustained) hits += crits * k.sustained;
@@ -2987,8 +3006,9 @@ function calcAttack(w, firing, tg, o = {}){
   let D_ = avgDice(w.d) + (fx.dMod || 0); if (k.melta && o.half) D_ += k.melta; if (fx.dmgMinus) D_ = Math.max(1, D_ - fx.dmgMinus);
   const fnp = [tg.fnp, fx.fnp].filter(Boolean), fnpN = fnp.length ? Math.min(...fnp) : 0;
   const fnpKeep = fnpN ? 1 - (7 - fnpN) / 6 : 1;
-  const dmg = (unsaved * Math.min(D_, tg.w) + devW * D_) * fnpKeep;
-  const kills = Math.min(tg.models, ((unsaved * Math.min(D_, tg.w)) * fnpKeep + devW * D_ * fnpKeep) / tg.w);
+  const devD = is11() ? Math.min(D_, tg.w) : D_; /* 11th: each Devastating Wound can destroy at most one model */
+  const dmg = (unsaved * Math.min(D_, tg.w) + devW * devD) * fnpKeep;
+  const kills = Math.min(tg.models, ((unsaved * Math.min(D_, tg.w)) * fnpKeep + devW * devD * fnpKeep) / tg.w);
   return { A, hits, wounds, unsaved: unsaved + devW, dmg, kills, hitNeed, wNeed, sNeed, critT, k, fnpN, D_ };
 }
 function oddsLine(w, tg){
@@ -3117,15 +3137,18 @@ function calcHtml(){
   const chk = (key, label) => `<label class="check"><input type="checkbox" data-ch="calc" data-k="${key}"${c[key] ? " checked" : ""}><span>${label}</span></label>`;
   // only the situational boxes this weapon cares about
   const sit = w ? [ (k.melta || k.rapid) && !wp.melee ? chk("half", `Within half range <span class="muted small">(${[k.melta && "Melta", k.rapid && "Rapid Fire"].filter(Boolean).join(", ")})</span>`) : "",
-    k.heavy && !wp.melee ? chk("still", `Remained stationary <span class="muted small">(Heavy)</span>`) : "",
+    k.heavy && !wp.melee ? chk("still", is11() ? `Moved 3" or less <span class="muted small">(Heavy)</span>` : `Remained stationary <span class="muted small">(Heavy)</span>`) : "",
     k.lance ? chk("charged", `Charged this turn <span class="muted small">(Lance)</span>`) : "",
-    !wp.melee && !k.ignoresCover ? chk("cover", is11() ? "Target has cover (-1 to hit)" : "Target has cover") : "" ].filter(Boolean).join("") : "";
+    is11() && k.indirect && !wp.melee ? chk("indirect", `Can't see the target <span class="muted small">(Indirect: 6s hit)</span>`) : "",
+    is11() && k.indirect && !wp.melee && c.indirect ? chk("indirSeen", `Stayed still, target spotted <span class="muted small">(4+ hits)</span>`) : "",
+    !wp.melee && !k.ignoresCover && (!is11() || !tg || ["INFANTRY","BEASTS","BEAST","SWARM"].some(x => tg.kw.has(x))) ? chk("cover", is11() ? `Target has cover <span class="muted small">(−1 BS)</span>` : "Target has cover") : "",
+    is11() && !wp.melee ? chk("plunge", `Plunging fire <span class="muted small">(+1 BS)</span>`) : "" ].filter(Boolean).join("") : "";
   const wpFx = wp ? [...atkFx.filter(e => (e.scope === "any" || (e.scope === "melee") === wp.melee) && (!e.member || e.member.uid === wp.u.uid)), ...defFx.filter(e => e.scope === "any" || (e.scope === "melee") === wp.melee)] : [];
   const abRow = e => `<label class="check abfx${defFx.includes(e) ? " abdef" : ""}"><input type="checkbox" data-ch="calcab" data-id="${esc(e.id)}"${isOn(e) ? " checked" : ""}><span><b>${esc(e.name)}</b> <span class="muted small">· ${esc(e.src)}</span><span class="abtx">${esc(e.text)}</span></span></label>`;
   let res = "";
   if (w && tg) { const r = calcAttack(w, Math.max(1, num(c.firing)), tg, Object.assign({}, c, { fx: fxFor(wp) }));
     const f = x => x >= 10 ? x.toFixed(0) : x.toFixed(1);
-    const counted = [r.k.lethal && "Lethal Hits", r.k.sustained && "Sustained Hits", r.k.dev && "Devastating Wounds", r.k.torrent && "Torrent", r.k.twin && "Twin-linked", r.k.blast && "Blast", r.k.melta && "Melta", r.k.rapid && "Rapid Fire", r.k.lance && "Lance", r.k.heavy && "Heavy", r.k.anti.length && "Anti-"].filter(Boolean);
+    const counted = [r.k.lethal && "Lethal Hits", r.k.sustained && "Sustained Hits", r.k.dev && "Devastating Wounds", r.k.torrent && "Torrent", r.k.twin && "Twin-linked", r.k.blast && "Blast", r.k.cleave && is11() && "Cleave", r.k.psychic && is11() && "Psychic", r.k.melta && "Melta", r.k.rapid && "Rapid Fire", r.k.lance && "Lance", r.k.heavy && "Heavy", r.k.anti.length && "Anti-"].filter(Boolean);
     res = `<div class="calcres">
       <div class="crow"><span>Attacks</span><b>${f(r.A)}</b></div>
       <div class="crow"><span>Hits ${r.hitNeed ? `(${r.hitNeed}+)` : "(auto)"}</span><b>${f(r.hits)}</b></div>
@@ -3201,7 +3224,7 @@ function battleHtml(g, setup = ""){
       ${useChal() && challengerStrats().length ? `<label class="f" for="gchal" style="margin-top:8px">Challenger card you hold<select id="gchal" data-ch="gchal"><option value="">None</option>${challengerStrats().map(s => { const nm = s.name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); return `<option value="${esc(s.name)}"${lc(g.chal||"") === lc(s.name) ? " selected" : ""}>${esc(nm)}</option>`; }).join("")}</select></label>` : ""}</details>
       ${(() => { const ab = abilitiesNow(l, PHASES[g.phase]); return `<details class="fold"${keepOpen("g-abil")}><summary class="sec-h">Abilities that matter now · ${ab.length}</summary>${ab.length ? ab.map(a => `<details class="srow"><summary><span class="sname">${esc(a.name)}</span><span></span><span class="tags"><span class="abwho">${esc(a.who)}</span></span></summary><div class="rich">${sanitize(a.html)}</div></details>`).join("") : `<div class="small muted">None of your army's abilities mention this phase.</div>`}</details>`; })()}` : `<div class="small muted">Choose your list to see which stratagems and abilities you can use each phase.</div>`}
     ${g.role && g.phase >= 2 ? `<button class="btn" data-act="calcopen" data-side="${g.turn === "me" ? "me" : "opp"}">🎲 Damage calculator <span class="muted small">hit, wound and save odds</span></button>` : ""}
-    ${g.role && S.settings.phaseTips !== false ? (() => { const t = TIPS[PHASES[g.phase]] || []; const plan = ["Round 1: skirmish with cheap units, keep your hammers safe, grab the middle.", "Round 2: look for the bad trade you can punish; start bringing your hammers in.", "Round 3: if you have the edge, commit hard. This is usually the turn that decides it.", "Round 4: kills only matter if they win or deny points now. Grab and hold.", "Round 5: everything goes for points; nothing after this turn matters."][Math.min(4, g.round - 1)]; const pick = [plan, ...t.slice(0, 3)]; return pick.length ? `<details class="fold tipsfold"${keepAttr("g-tips")}><summary class="sec-h">Tips for this phase · ${pick.length}</summary><ul class="tips">${pick.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""; })() : ""}
+    ${g.role && S.settings.phaseTips !== false ? (() => { const t = tipsFor()[PHASES[g.phase]] || []; const plan = ["Round 1: skirmish with cheap units, keep your hammers safe, grab the middle.", "Round 2: look for the bad trade you can punish; start bringing your hammers in.", "Round 3: if you have the edge, commit hard. This is usually the turn that decides it.", "Round 4: kills only matter if they win or deny points now. Grab and hold.", "Round 5: everything goes for points; nothing after this turn matters."][Math.min(4, g.round - 1)]; const pick = [plan, ...t.slice(0, 3)]; return pick.length ? `<details class="fold tipsfold"${keepAttr("g-tips")}><summary class="sec-h">Tips for this phase · ${pick.length}</summary><ul class="tips">${pick.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""; })() : ""}
     ${g.role ? oppStratsHtml(g) : ""}
     ${S.marks.length ? `<details class="dsub"><summary>★ Your bookmarks · ${S.marks.length}</summary>${marksHtml()}</details>` : ""}
     ${setup ? `<div class="stack battle-missions">${setup}</div>` : ""}
@@ -3322,6 +3345,7 @@ function viewGame0(){
   if (M) {
     const deps = depList(g), prims = primList(g), dep = deps.find(d => d.name === g.dep), pri = prims.find(c => c.name === g.pri), tw = M.twists.find(c => c.name === g.twist);
     setup = `<details class="card foldcard"${keepOpen("g-mission")}><summary><h3>Mission</h3><span class="muted small">${esc([g.pri, g.dep].filter(Boolean).join(" · ") || "Not chosen yet")}</span></summary><div class="stack" style="margin-top:10px">
+      ${is11() ? `<div class="small muted">These are the Chapter Approved 2025-26 missions. 11th edition matched play uses the new Chapter Approved 2026-27 deck (missions built around Force Dispositions), which isn't on Wahapedia yet, so check your deck or event pack for the mission you're playing.</div>` : ""}
       <div class="row"><span class="grow"></span><button class="btn small primary" data-act="grandom">Random mission</button></div>
       <div class="seg" role="group" aria-label="Game size">${SIZES_G.map(z => `<button data-act="gsize" data-v="${z}" aria-pressed="${g.size===z}">${z}</button>`).join("")}</div>
       ${g.size === "Strike Force" ? `<label class="f" for="gtp">Tournament mission (Chapter Approved pool)<select id="gtp" data-ch="gpool"><option value="">Choose A–T…</option>${M.tournamentPool.map(t => `<option value="${t.id}"${g.pri===t.primary&&g.dep===t.deployment?" selected":""}>${t.id}: ${esc(t.primary)} · ${esc(t.deployment)}</option>`).join("")}</select></label>` : ""}
@@ -3453,7 +3477,7 @@ function viewData(){
     ${appearanceHtml()}
     <div class="card stack"><h3>Edition</h3>
       <div class="seg" role="group" aria-label="Edition">${[10, 11].map(e => `<button data-act="edition" data-v="${e}" aria-pressed="${ED() === e}">${e}th edition</button>`).join("")}</div>
-      <p class="small muted" style="margin:0">Each edition keeps its own Wahapedia data and its own lists. ${ED() === 11 ? "11th edition lists use Detachment Points, several detachments, tiered points and Leader/Support rules. Missions, the Core Rules glossary and phase tips are still from 10th edition." : "Switch to 11th to build lists with the new rules."}</p></div>
+      <p class="small muted" style="margin:0">Each edition keeps its own Wahapedia data and its own lists. ${ED() === 11 ? "11th edition lists use Detachment Points, several detachments, tiered points and Leader/Support rules. The calculator, rules glossary, Briefing and phase tips follow 11th edition rules. Missions are still Chapter Approved 2025-26, because the 11th edition 2026-27 deck isn't on Wahapedia yet." : "Switch to 11th to build lists with the new rules."}</p></div>
     <h2>Wahapedia data · ${ED()}th edition</h2>
     ${D ? `<div class="card"><div class="row"><span class="pill ok">Loaded</span><span class="small muted grow">Wahapedia update: ${esc(r.lastUpdate||"unknown")} · loaded ${new Date(r.importedAt).toLocaleDateString("en-NZ")}</span></div>
       <div class="small" style="margin-top:6px">${counts.factions} armies, ${counts.units} datasheets, ${counts.enh} enhancements, ${counts.strat} stratagems.</div></div>`
@@ -3543,7 +3567,7 @@ async function importFiles(files){
     try {
       const m = await readJsonFile(f);
       if (m.format === "listforge-backup") { msNote += importBackup(m) + " "; continue; }
-      if (m.format === "listforge-glossary") { m.importedAt = Date.now(); G = m; const js = JSON.stringify(m); IDB.set("gl", js); if (Cloud.ready) pushToCloud("gl", js, { importedAt:m.importedAt }); msNote += `Rules glossary loaded: ${Object.keys(m.weapon||{}).length} weapon abilities and ${Object.keys(m.terms||{}).length} core rules. `; continue; }
+      if (m.format === "listforge-glossary") { m.importedAt = Date.now(); const k = m.edition === 11 ? "gl11" : "gl"; if (m.edition === 11) G11 = m; else G10 = m; syncGlossary(); const js = JSON.stringify(m); IDB.set(k, js); if (Cloud.ready) pushToCloud(k, js, { importedAt:m.importedAt }); msNote += `Rules glossary loaded: ${Object.keys(m.weapon||{}).length} weapon abilities and ${Object.keys(m.terms||{}).length} core rules. `; continue; }
       if (m.format !== "listforge-missions") throw new Error("not a missions file");
       m.importedAt = Date.now(); M = m; const js = JSON.stringify(m); IDB.set("ms", js);
       msNote = `Missions loaded: ${m.primaries.length} primaries, ${m.secondaries.length} secondaries, ${m.deployments.length} deployment maps. `;
@@ -3586,7 +3610,7 @@ async function importFiles(files){
   };
   const switched = ed !== ED();
   if (switched) { S.settings.edition = ed; LS.set("settings", S.settings); if (S.cur && listEd(curList()) !== ed) S.cur = null; }
-  D = buildIndex(out);
+  D = buildIndex(out); syncGlossary();
   const skipped = FILES.filter(f => !seen.includes(f.toLowerCase()));
   S.dataNote = msNote + `Loaded ${seen.length} ${ed}th edition files.` + (switched ? ` The app is now on ${ed}th edition (change it in Settings).` : "") + (skipped.length ? ` Not included: ${skipped.map(s=>s+".csv").join(", ")}.` : "");
   render();
@@ -3616,7 +3640,7 @@ async function pullFromCloud(prefix, localImportedAt){
 }
 
 /* ============ backup (for use without a Claude account) ============ */
-function backupData(full){ const b = { format:"listforge-backup", version:1, savedAt:Date.now(), lists:S.lists, icons:S.icons, banners:S.banners, collection:S.collection, history:S.history, game:S.game }; if (full) { if (D) b.rules = D.raw; if (M) b.missions = M; if (G) b.glossary = G; } return b; }
+function backupData(full){ const b = { format:"listforge-backup", version:1, savedAt:Date.now(), lists:S.lists, icons:S.icons, banners:S.banners, collection:S.collection, history:S.history, game:S.game }; if (full) { if (D) b.rules = D.raw; if (M) b.missions = M; const gk = ED() === 11 ? G11 : G10; if (gk) b.glossary = gk; } return b; }
 function importBackup(b){
   const byId = new Map(S.lists.map(l => [l.id, l])); let n = 0;
   (b.lists||[]).forEach(l => { const cur = byId.get(l.id); if (!cur || (l.updated||0) > (cur.updated||0)) { byId.set(l.id, l); n++; } });
@@ -3626,7 +3650,7 @@ function importBackup(b){
   LS.set("icons", S.icons);
   if (b.collection) { Object.assign(S.collection, b.collection); saveCollection(); }
   if (b.history) { const ids = new Set(S.history.map(h => h.id)); b.history.forEach(h => { if (!ids.has(h.id)) S.history.push(h); }); S.history.sort((a,b) => b.date - a.date); saveHistory(); }
-  if (b.glossary && b.glossary.format === "listforge-glossary") { G = b.glossary; IDB.set("gl", JSON.stringify(G)); }
+  if (b.glossary && b.glossary.format === "listforge-glossary") { if (b.glossary.edition === 11) { G11 = b.glossary; IDB.set("gl11", JSON.stringify(G11)); } else { G10 = b.glossary; IDB.set("gl", JSON.stringify(G10)); } }
   let bn = 0; for (const k in (b.banners||{})) { S.banners[k] = b.banners[k]; bn++; if (Cloud.ready) Cloud.put(bannerDoc(k), { army:k, data:b.banners[k] }).catch(()=>{}); }
   if (bn) IDB.set("banners", JSON.stringify(S.banners));
   if (b.game && !S.game) { S.game = fixGame(b.game); saveGame(); }
@@ -3634,7 +3658,7 @@ function importBackup(b){
   if (b.rules && b.rules.packed) b.rules = unpackRules(b.rules);
   if (b.rules && b.rules.datasheets) { const re = rawEd(b.rules); b.rules.edition = re;
     if (re !== ED() && !D) { S.settings.edition = re; LS.set("settings", S.settings); }
-    if (re === ED()) D = buildIndex(b.rules); const js = JSON.stringify(b.rules); IDB.set(wdKey(re), js); if (Cloud.ready) pushToCloud(wdKey(re), js, { importedAt:b.rules.importedAt, lastUpdate:b.rules.lastUpdate }); extra += ` ${re}th edition rules data loaded.`; }
+    if (re === ED()) { D = buildIndex(b.rules); syncGlossary(); } const js = JSON.stringify(b.rules); IDB.set(wdKey(re), js); if (Cloud.ready) pushToCloud(wdKey(re), js, { importedAt:b.rules.importedAt, lastUpdate:b.rules.lastUpdate }); extra += ` ${re}th edition rules data loaded.`; }
   if (b.missions && b.missions.format === "listforge-missions") { M = b.missions; const js = JSON.stringify(M); IDB.set("ms", js); if (Cloud.ready) pushToCloud("ms", js, { importedAt:M.importedAt || Date.now() }); extra += " Missions loaded."; }
   return extra.trim() + ` Backup loaded: ${n} list${n===1?"":"s"} added or updated, ${ic} icon${ic===1?"":"s"}.`;
 }
@@ -4069,9 +4093,10 @@ async function setEdition(e){
   S.settings.edition = e; LS.set("settings", S.settings);
   D = null; S.dataNote = ""; if (S.cur && listEd(curList()) !== e) { S.cur = null; LS.set("cur", null); }
   try { const json = await IDB.get(wdKey(e)); if (json) D = buildIndex(JSON.parse(json)); } catch {}
-  render();
+  syncGlossary(); render();
   if (!D) await loadSiteData(false);
   if (Cloud.ready) { try { const wd = await pullFromCloud(wdKey(e), D?.raw?.importedAt); if (wd) D = buildIndex(wd); } catch {} }
+  syncGlossary();
   if (!D) S.dataNote = `No ${e}th edition data yet. Load the Wahapedia ${e}th edition files below.`;
   toast(`Switched to ${e}th edition`); render();
 }
@@ -4481,7 +4506,7 @@ function chargeHtml(l, u){
   const cells = [3,4,5,6,7,8,9,10,11,12].map(d => { const p = pc(d); return `<span class="cp ${p >= 80 ? "hi" : p >= 55 ? "mid" : "lo"}"><b>${d}"</b>${p}%</span>`; }).join("");
   return { likely, M: c.M, html: `<div><div class="bh">Charge${c.mod || c.rr ? ` <span class="cmod">${[c.mod && "+" + c.mod, c.rr && "re-roll"].filter(Boolean).join(" · ")}</span>` : ""}</div>
     <div class="cgrid">${cells}</div>
-    <div class="small">Likely charge (2 in 3): <b>${likely}"</b>${c.ds ? ` · from Deep Strike (9"): <b>${pc(9)}%</b>${c.rr ? "" : ` (${Math.round(chargeP(9, c.mod, true) * 100)}% with a CP re-roll)`}` : ""}</div>
+    <div class="small">Likely charge (2 in 3): <b>${likely}"</b>${c.ds ? (() => { const n = is11() ? 7 : 9; return ` · from Deep Strike (${is11() ? "8\" away, needs 7\"" : "9\""}): <b>${pc(n)}%</b>${c.rr ? "" : ` (${Math.round(chargeP(n, c.mod, true) * 100)}% with a CP re-roll)`}`; })() : ""}</div>
     <div class="tzone"><span class="tz g" title="Always reaches">Guaranteed <b>${guar}"</b></span><span class="tz b" title="Reaches 2 times in 3">Likely <b>${c.M + likely}"</b></span>${!c.rr && likelyRR > likely ? `<span class="tz b2" title="Likely if they spend a CP re-roll">With CP re-roll <b>${c.M + likelyRR}"</b></span>` : ""}<span class="tz r" title="Most it can ever reach">Max <b>${maxR}"</b></span></div>
     <div class="small muted">Threat zones, measured from the unit: inside Guaranteed it always connects; out past Max it never can.${c.adv ? " Can charge after Advancing, so Max includes a 6\" Advance." : ""}</div>
     ${c.used.length ? `<div class="small cused">${c.used.map(x => `<div>✓ ${x}</div>`).join("")}</div>` : ""}
@@ -4506,7 +4531,7 @@ function reachHtml(l, gap){
     else if (aRng && gap <= M + 6 + aRng) { const p = advP(gap - M - aRng); shoot = `<span class="rc ${cls(p)}">Advance ${pct(p)}</span>`; }
     else shoot = `<span class="rc no">out of reach</span>`;
     // charge: move, then roll to end within 1" (Engagement Range)
-    const need = Math.ceil(gap - M - 1), pC = need <= 2 ? 1 : need > 12 + c.mod ? 0 : chargeP(need, c.mod, c.rr);
+    const need = Math.ceil(gap - M - (is11() ? 2 : 1)), pC = need <= 2 ? 1 : need > 12 + c.mod ? 0 : chargeP(need, c.mod, c.rr);
     let charge = `<span class="rc ${cls(pC)}">${pct(pC)}</span>`;
     if (!c.rr && pC > 0 && pC < 0.995) { const pR = chargeP(need, c.mod, true); charge += ` <span class="muted small">${pct(pR)} with CP re-roll</span>`; }
     if (c.adv && pC < 1 && need > 0) { let t = 0; for (let a = 1; a <= 6; a++) t += (need - a <= 2 ? 1 : chargeP(need - a, c.mod, c.rr)) / 6; charge += ` <span class="rc ${cls(t)}">${pct(t)} with Advance</span>`; }
@@ -4574,7 +4599,15 @@ const TIPS = {
   Charge: ["Check the charge odds before you commit a CP re-roll; the Briefing's Distance checker shows both.", "Charge with your least valuable unit first to soak up Overwatch or Heroic Intervention.", "Touch as few models as you need to; the rest can pile in further.", "Charging with two units? Leave a gap so the second can still reach.", "Engage only the wounded model or the bodyguard and leave the character untouched; if you kill what you touched, they can't hit back.", "To protect a unit with Heroic Intervention, keep your melee unit wholly within 5\" of it."],
   Fight: ["Don't forget to Consolidate: 3\" towards the nearest enemy, or onto an objective.", "Finish within 4\" of another enemy unit and your consolidate can tie it up too.", "Consolidating can tuck your models behind a wall or surround a vehicle so it can't easily Fall Back."]
 };
-function tipsHtml(keys){ return keys.map(k => TIPS[k] ? `<details class="dsub"><summary>${k === "Before" ? "Before the game" : k + " phase"} · ${TIPS[k].length}</summary><ul class="tips">${TIPS[k].map(t => `<li>${esc(t)}</li>`).join("")}</ul></details>` : "").join(""); }
+/* 11th edition versions of the tips whose numbers or rules changed. */
+const TIPS11 = { ...TIPS,
+  Command: ["Both players gain 1 CP in every Command phase, so spending CP in your opponent's turn is fine.", "A unit can only be targeted by one Stratagem per phase, and you can only use each Stratagem once per phase. Plan which unit gets which.", "Battle-shocked units can't be targeted by Stratagems or start actions, so test early and keep your key units above half-strength."],
+  Movement: ["Screening your back edge: Deep Strike and reserves arrive more than 8\" from your units, so a unit 9\" in from the edge (8\" plus an inch for their base) keeps them off it.", "Keep Infantry, Beasts and Swarms inside terrain areas: they get cover against shooting (−1 BS) and, if they didn't shoot last turn, they're hidden from anything more than 15\" away.", "Unit coherency now also needs every model within 9\" of every other model, so long conga lines are out.", "Units can move through friendly units, so don't block your own lanes when planning, and use it to pass screens forward.", "A Heavy weapon still gets +1 to hit if the unit moved 3\" or less, so a short reposition is free.", "Hide anything you can out of line of sight; only your toughest or cheapest units should stand in the open.", "Check where their biggest gun can move to before you finish moving."],
+  Shooting: ["Shoot weapons that do 1 damage first if the target has a wounded model, then the big guns.", "Shooting gives away hidden units: a unit that fires can't stay hidden next turn, so decide who needs to shoot and who should stay quiet.", "Cover only protects Infantry, Beasts and Swarms now. Vehicles and Monsters in the open don't get it, so they're the targets to go after at range.", "If you plan to charge a unit, think twice before shooting it: losing front models can make the charge longer."],
+  Charge: ["You only need to end engaged (within 2\") with every charge target, so a charge needs 2\" less than the gap.", "Pick charge targets within 12\"; you must end engaged with all of them, so only declare the ones you can realistically reach.", "Check the charge odds before you commit a CP re-roll; the Briefing's Distance checker shows both.", "Charge with your least valuable unit first to soak up Overwatch or Heroic Intervention.", "Charging units fight first that turn, so a successful charge usually means you swing before them."],
+  Fight: ["Don't forget to consolidate: up to 3\", either to keep fighting, to engage a new enemy, or onto an objective.", "Unengaged units that are eligible to fight can make an overrun fight with an extra pile-in move.", "Fights First units alternate between players, then everyone else fights. Count who goes first before you commit."] };
+const tipsFor = () => is11() ? TIPS11 : TIPS;
+function tipsHtml(keys){ const TIPS = tipsFor(); return keys.map(k => TIPS[k] ? `<details class="dsub"><summary>${k === "Before" ? "Before the game" : k + " phase"} · ${TIPS[k].length}</summary><ul class="tips">${TIPS[k].map(t => `<li>${esc(t)}</li>`).join("")}</ul></details>` : "").join(""); }
 /* The briefing studies your open list, or your opponent's list from the current game. */
 function briefList(){ const o = S.game && S.game.opp; return S.briefOpp && o ? o : curList(); }
 /* ---- Briefing: studies the open list for things to measure, remember and track ---- */
@@ -4608,7 +4641,7 @@ function briefingHtml(l){
   const hasAb = (u, rx) => abOf(u).find(a => rx.test(a.name));
   units.forEach(u => {
     const ds = hasAb(u, /^deep strike$/i), sc = hasAb(u, /^scouts/i), inf = hasAb(u, /^infiltrators$/i), lo = hasAb(u, /^lone operative$/i), st = hasAb(u, /^stealth$/i), ff = hasAb(u, /^fights first$/i);
-    const tags = [ds && "Deep Strike: arrives 9\" from enemies", sc && `Scouts ${esc((sc.param || sc.name.replace(/\D+/g, "")) || "")}"`.replace(/ "$/, ""), inf && "Infiltrators: deploy 9\" from enemies", lo && "Lone Operative", st && "Stealth (−1 to be hit at range)", ff && "Fights First"].filter(Boolean);
+    const e11 = is11(), tags = [ds && `Deep Strike: arrives ${e11 ? 8 : 9}" from enemies`, sc && `Scouts ${esc((sc.param || sc.name.replace(/\D+/g, "")) || "")}"`.replace(/ "$/, ""), inf && `Infiltrators: deploy ${e11 ? 8 : 9}" from enemies`, lo && "Lone Operative", st && (e11 ? "Stealth (always has cover at range: −1 BS)" : "Stealth (−1 to be hit at range)"), ff && "Fights First"].filter(Boolean);
     if (u.lead && byId[u.lead]) tags.push(`Attach to ${label(byId[u.lead])} when declaring battle formations`);
     const e = u.enh && D.enhById[u.enh]; if (e) tags.push(`Enhancement: ${esc(e.name)}`);
     if (u.warlord) tags.push("Warlord");
@@ -4626,12 +4659,12 @@ function briefingHtml(l){
   if (l.det) detRules(l.army, listDets(l)).forEach(r => addOnce(r.name, "Detachment", plain(r.description || "")));
   const onceBox = fold("once", "Limited uses", `${once.length} to track · tick when used`, once.length ? once.join("") + `<button class="btn small" data-act="busedreset">Reset for a new game</button>` : `<div class="small muted">No once-per-battle abilities in this list.</div>`);
   // 5. weapon rules worth remembering
-  const KW = [["hazardous","Hazardous","roll a D6 per weapon after attacking; on a 1 a model is destroyed (or takes 3 mortal wounds)"],["precision","Precision","can pick out an attached Character"],["indirect fire","Indirect Fire","can shoot without line of sight (−1 to hit, target gets cover)"],["one shot","One Shot","fires once per battle"],["pistol","Pistol","can shoot while in Engagement Range"],["assault","Assault","can shoot after Advancing"],["lance","Lance","+1 to wound on the charge"],["melta","Melta","extra damage at half range"],["blast","Blast","+1 attack per 5 models in the target; not into Engagement Range"],["extra attacks","Extra Attacks","used on top of another melee weapon"],["psychic","Psychic","psychic attack"],["lethal hits","Lethal Hits","6s to hit auto-wound"],["sustained hits","Sustained Hits","6s to hit score extra hits"],["devastating wounds","Devastating Wounds","6s to wound skip saves"],["anti-","Anti-","critical wounds on a lower roll against a keyword"]];
+  const KW = is11() ? [["hazardous","Hazardous","hazard roll per weapon after attacking; on a 1-2 the unit takes 1 mortal wound (3 if all Monsters/Vehicles)"],["precision","Precision","can pick out an attached Character"],["indirect fire","Indirect Fire","can shoot without line of sight: hits only on 6s (4+ if it stayed still and a friendly unit sees the target), target gets cover, no hit re-rolls"],["one shot","One Shot","fires once per battle"],["pistol","Pistol","can shoot while engaged (close-quarters shooting)"],["close-quarters","Close-Quarters","can shoot while engaged"],["assault","Assault","can shoot after Advancing"],["heavy","Heavy","+1 to hit if the unit moved 3\" or less"],["lance","Lance","+1 to wound on the charge"],["melta","Melta","extra damage at half range"],["blast","Blast","+X attacks per 5 models in the target; not into units it's engaged with"],["cleave","Cleave","+X attacks per 5 models in the target"],["extra attacks","Extra Attacks","used on top of another melee weapon"],["psychic","Psychic","can ignore hit and BS modifiers"],["lethal hits","Lethal Hits","6s to hit auto-wound"],["sustained hits","Sustained Hits","6s to hit score extra hits"],["devastating wounds","Devastating Wounds","6s to wound become mortal wounds (each kills at most one model)"],["anti-","Anti-","critical wounds on a lower roll against a keyword"]] : [["hazardous","Hazardous","roll a D6 per weapon after attacking; on a 1 a model is destroyed (or takes 3 mortal wounds)"],["precision","Precision","can pick out an attached Character"],["indirect fire","Indirect Fire","can shoot without line of sight (−1 to hit, target gets cover)"],["one shot","One Shot","fires once per battle"],["pistol","Pistol","can shoot while in Engagement Range"],["assault","Assault","can shoot after Advancing"],["lance","Lance","+1 to wound on the charge"],["melta","Melta","extra damage at half range"],["blast","Blast","+1 attack per 5 models in the target; not into Engagement Range"],["extra attacks","Extra Attacks","used on top of another melee weapon"],["psychic","Psychic","psychic attack"],["lethal hits","Lethal Hits","6s to hit auto-wound"],["sustained hits","Sustained Hits","6s to hit score extra hits"],["devastating wounds","Devastating Wounds","6s to wound skip saves"],["anti-","Anti-","critical wounds on a lower roll against a keyword"]];
   const kwRows = KW.map(([rx, name, tip]) => { const who = [...new Set(units.filter(u => groupWeapons({ members:[u] }).some(x => lc(plain(x.w.description || "")).includes(rx))).map(u => unitLabel(l, u)))];
     return who.length ? `<div class="brow2"><b>${name}</b> <span class="muted small">${tip}</span><div class="small">${who.map(esc).join(" · ")}</div></div>` : ""; }).join("");
   const weaponsBox = fold("wkw", "Weapon rules to remember", "Which units carry which special rules", kwRows || `<div class="small muted">No special weapon rules in this list.</div>`);
   const reach = fold("reach", "Distance checker", "Measure a gap, see who can reach it", `<label class="f rdist">Gap to the enemy or objective (inches)<div class="row" style="gap:8px;align-items:center"><button class="btn small" data-act="bdist" data-d="-1" aria-label="1 inch less">−</button><input type="number" inputmode="decimal" min="0" max="72" step="0.5" id="bdist" data-in="bdist" value="${esc(S.bdist ?? 12)}" style="text-align:center;font-weight:700"><button class="btn small" data-act="bdist" data-d="1" aria-label="1 inch more">+</button></div></label>
-    <div class="small muted">Odds for your next turn. <b>Reach</b>: get to that spot (an objective, a ruin) by moving or Advancing. <b>Shoot</b>: move then fire. <b>Charge</b>: move then charge, finishing within 1" of the enemy. Attached characters and unit rules are counted.</div><div id="bdistres">${reachHtml(l, S.bdist ?? 12)}</div>`);
+    <div class="small muted">Odds for your next turn. <b>Reach</b>: get to that spot (an objective, a ruin) by moving or Advancing. <b>Shoot</b>: move then fire. <b>Charge</b>: move then charge, finishing ${is11() ? "engaged (within 2\")" : "within 1\""} of the enemy. Attached characters and unit rules are counted.</div><div id="bdistres">${reachHtml(l, S.bdist ?? 12)}</div>`);
   const plan = fold("plan", "Game plan", "Unit roles, gaps and deployment order", `<div class="small muted">A first read of what each unit is for. These are rules of thumb, not orders.</div>${gamePlanHtml(l)}`);
   const tipsBox = fold("tips", "Rules of thumb", "Short tips for each phase", tipsHtml(["Before", ...PHASES]));
   const whose = S.briefOpp && S.game && l === S.game.opp;
@@ -4673,7 +4706,9 @@ window.addEventListener("hashchange", () => { if (/^#list=/.test(location.hash))
 (async function boot(){
   try { const json = await IDB.get(wdKey()); if (json) D = buildIndex(JSON.parse(json)); } catch {}
   try { const js = await IDB.get("ms"); if (js) M = JSON.parse(js); } catch {}
-  try { const gj = await IDB.get("gl"); if (gj) G = JSON.parse(gj); } catch {}
+  try { const gj = await IDB.get("gl"); if (gj) G10 = JSON.parse(gj); } catch {}
+  try { const gj = await IDB.get("gl11"); if (gj) G11 = JSON.parse(gj); } catch {}
+  syncGlossary();
   try { const bj = await IDB.get("banners"); if (bj) S.banners = JSON.parse(bj); } catch {}
   if (S.cur && !curList()) S.cur = null;
   render();
@@ -4708,7 +4743,8 @@ window.addEventListener("hashchange", () => { if (/^#list=/.test(location.hash))
     for (const l of S.lists) if (!cloudIds.has(l.id)) await Cloud.put("list-"+l.id, JSON.parse(JSON.stringify(l))).catch(()=>{});
     const wd = await pullFromCloud(wdKey(), D?.raw?.importedAt); if (wd) D = buildIndex(wd);
     const ms = await pullFromCloud("ms", M?.importedAt); if (ms) M = ms;
-    const gl = await pullFromCloud("gl", G?.importedAt); if (gl) G = gl;
+    const glk = ED() === 11 ? "gl11" : "gl", gl = await pullFromCloud(glk, (ED() === 11 ? G11 : G10)?.importedAt); if (gl) { if (ED() === 11) G11 = gl; else G10 = gl; }
+    syncGlossary();
     S.sync.lastLoad = Date.now();
     const pulled = wd || ms;
     setSync("Saved to your account");
