@@ -1016,6 +1016,8 @@ summary .mstat{flex-basis:100%;order:5}
 .cpuse{flex:none;border:1px solid var(--pl,var(--accent));background:var(--pl,var(--accent));color:#fff;border-radius:8px;padding:5px 9px;font:inherit;font-size:12.5px;font-weight:700;white-space:nowrap;cursor:pointer;min-height:32px}
 .cpuse.used{background:transparent;color:var(--pl,var(--accent))}
 .srow.nocp .cpuse:not(.used){opacity:.5}
+.attachbox{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--panel2);display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.attachbox .sec-h{margin:0}.attachbox .chips{gap:6px}
 </style>
 </head>
 <body data-army="">
@@ -2661,6 +2663,7 @@ function unitCard(l, u, v){
     body = `<div class="unit-b">
       ${isCrucible(u.ds) ? ccSummary(u, l) : ""}
       ${S.inDsPage && isCrucible(u.ds) ? ccEditHtml(l, u) : ""}
+      ${attachBox(l, u, canLead, targets)}
       <div class="unit-ds">${dsBody(u.ds, { ...(wpSet && !S.inDsPage ? { weapons: wpSet } : {}), compact: true, ...(isCrucible(u.ds) ? ccDsOpts(u, l.army) : {}), ...(S.inDsPage ? { pick: isCrucible(u.ds) ? ccPick(l, u) : wgPick(l, u) } : {}) })}</div>
       <details class="dsub unit-edit"${keepAttr("unit-edit")}><summary>Edit unit <span class="muted small">${[rows.length > 1 || addonRows(u.ds).length ? "size" : "", isChar ? (isCrucible(u.ds) ? "Warlord" : "Warlord, enhancement") : "", S.inDsPage ? "" : "wargear", canLead.length ? "attach" : ""].filter(Boolean).join(", ") || "notes"}</span></summary><div class="stack" style="gap:10px;margin-top:8px">
       ${rows.length > 1 ? `<div class="sizerow"><label class="f grow" for="sz-${u.uid}">Unit size<select id="sz-${u.uid}" data-ch="usize" data-u="${u.uid}">${rows.map(x => `<option value="${esc(x.line)}"${x===r?" selected":""}>${esc(plain(x.label))} · ${rowCost(u, x)} pts</option>`).join("")}</select></label><button class="btn small${r===rows[0]?" primary":""}" data-act="usizemin" data-u="${u.uid}" aria-label="Smallest size">Min</button><button class="btn small${r===rows[rows.length-1]?" primary":""}" data-act="usizemax" data-u="${u.uid}" aria-label="Largest size">Max</button></div>` : `<div class="small muted">${r ? esc(plain(r.label)) + " · " + r.cost + " pts" : "No points in the data"}</div>`}
@@ -2843,6 +2846,22 @@ function searchIds(army, q, role){
   const ids = Object.keys(D.ds).filter(id => eligible(id, army) && (!role || groupOf(id, army) === role)).filter(id => { const m = dsMatch(id, q); if (m === null) return false; if (m) hints[id] = m; return true; })
     .sort((a,b) => (!!hints[a] - !!hints[b]) || D.ds[a].name.localeCompare(D.ds[b].name));
   return { ids, hints };
+}
+/* Attach at the top of a datasheet: leaders pick a unit to lead; bodyguard units pick a leader. One tap. */
+function attachBox(l, u, canLead, targets){
+  const chip = (on, act, attrs, label) => `<button class="btn small${on ? " on" : ""}" data-act="${act}" ${attrs} aria-pressed="${on}">${on ? "✓ " : ""}${esc(label)}</button>`;
+  if (canLead.length) {
+    const cur = u.lead && l.units.find(x => x.uid === u.lead);
+    return `<div class="attachbox"><div class="sec-h">🔗 Attach ${esc(unitLabel(l, u))} to a unit</div>
+      ${targets.length ? `<div class="chips">${targets.map(t => chip(u.lead === t.uid, "attach", `data-u="${u.uid}" data-t="${t.uid}"`, unitLabel(l, t))).join("")}${cur ? chip(false, "attach", `data-u="${u.uid}" data-t=""`, "Detach") : ""}</div>`
+        : `<div class="small muted">None of the units it can lead are in your list yet. Add one:</div>`}
+      ${(() => { const add = [...new Set(canLead)].filter(id => D.ds[id] && eligible(id, l.army) && !l.units.some(x => x.ds === id)).slice(0, 8);
+        return add.length ? `${targets.length ? `<div class="small muted">Or add another unit to lead:</div>` : ""}<div class="chips">${add.map(id => `<button class="btn small" data-act="attachadd" data-u="${u.uid}" data-id="${id}">+ ${esc(D.ds[id].name)}</button>`).join("")}</div>` : ""; })()}</div>`;
+  }
+  const leaders = l.units.filter(x => x.uid !== u.uid && leadsOf(x, l).includes(u.ds));
+  if (!leaders.length) return "";
+  return `<div class="attachbox"><div class="sec-h">🔗 Leaders for ${esc(unitLabel(l, u))}</div><div class="chips">${leaders.map(x => chip(x.lead === u.uid, "attach", `data-u="${x.uid}" data-t="${x.lead === u.uid ? "" : u.uid}"`, unitLabel(l, x))).join("")}</div>
+    <div class="small muted">Tap a leader to attach it to this unit, tap again to detach.</div></div>`;
 }
 /* Long abilities get a short first line; the full rule opens underneath. Short ones are shown whole. */
 function abOneLiner(desc){ const t = plain(desc).replace(/^■\s*/, ""); if (t.length < 150) return "";
@@ -4205,6 +4224,10 @@ document.addEventListener("click", e => {
     case "gmissdone": S.gMissEdit = false; render(); break;
     case "tipseen": S.settings.tipsSeen = Object.assign(S.settings.tipsSeen || {}, { [t.dataset.v]: true }); LS.set("settings", S.settings); t.closest(".tipcard")?.remove(); break;
     case "tipsreset": S.settings.tipsSeen = {}; LS.set("settings", S.settings); toast("Page tips will show again"); break;
+    case "attach": { const u2 = l && l.units.find(x => x.uid === t.dataset.u); if (!u2) break; const tu = t.dataset.t && l.units.find(x => x.uid === t.dataset.t);
+      u2.lead = tu ? tu.uid : null; saveList(l); render(); toast(tu ? `${unitLabel(l, u2)} is leading ${unitLabel(l, tu)}` : `${unitLabel(l, u2)} detached`); break; }
+    case "attachadd": { const u2 = l && l.units.find(x => x.uid === t.dataset.u), id = t.dataset.id; if (!u2 || !D.ds[id]) break; const c = costRows(id);
+      const nu = { uid:uid(), ds:id, name:D.ds[id].name, line:c[0]?.line || null, enh:null, warlord:false, lead:null, opts:[], notes:"" }; l.units.push(nu); u2.lead = nu.uid; saveList(l); render(); toast(`Added ${D.ds[id].name} and attached ${unitLabel(l, u2)}`); break; }
     case "pickfits": S.pickFits = !S.pickFits; LS.set("pickFits", S.pickFits); t.setAttribute("aria-pressed", S.pickFits); if ($("#pres")) renderPickResults(); else render(); break;
     case "calcroll": { const c2 = S.rollCtx; if (!c2) break; const x = rollAttack(c2.w, c2.firing, c2.tg, c2.o); S.lastRoll = { key: c2.key, x }; const el = $("#rollres"); if (el) el.innerHTML = rollHtml(x); try { navigator.vibrate && navigator.vibrate(15); } catch {} break; }
     case "ptsdismiss": S.ptsChanges = null; LS.set("ptsChanges", null); render(); break;
