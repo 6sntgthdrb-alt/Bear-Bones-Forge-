@@ -979,6 +979,40 @@ body.dsmode .dsp-h{position:sticky;top:0;z-index:4;background:var(--bg);margin:0
 ::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important;background:transparent}}
 @media (hover:hover) and (pointer:fine){html,*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 40%,transparent) transparent}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 40%,transparent);border-radius:6px}::-webkit-scrollbar-track{background:transparent}}
+/* v91: statlines, Now box, scoreboard, markers, event log, tips */
+.mstat{display:flex;flex-wrap:wrap;gap:2px 8px;margin-top:3px;font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--text);opacity:.9;font-weight:500}
+.mstat i{font-style:normal;color:var(--muted);margin-right:2px;font-size:10.5px;letter-spacing:.02em}
+.picker-row .nm .mstat{font-weight:500}
+summary .mstat{flex-basis:100%;order:5}
+.pickbar{margin:8px 0 2px;gap:8px;align-items:center}
+.btn[aria-pressed="true"],.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.nowbox{border:1px solid var(--line);border-radius:12px;padding:8px 10px 10px;background:var(--panel2);display:flex;flex-direction:column;gap:6px}
+.now-h{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}.now-h .pill{flex:none}
+.scoreb{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.scoreb .sb{display:flex;flex-direction:column;gap:3px;align-items:stretch;text-align:center;border:0;padding:0;background:none;box-shadow:none}
+.sb-n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-t{font-size:40px;font-weight:800;line-height:1.05}
+.sb-r{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);gap:6px}
+.sb-r b{color:var(--text)} .sb-r b.over{color:#d9534f}
+.sb-br{margin-top:4px}
+.sb-note{grid-column:1/-1}
+.markrow{gap:6px;flex-wrap:wrap}
+.evrow{display:flex;gap:8px;align-items:center;font-size:13.5px;padding:3px 0;border-bottom:1px solid var(--line)}
+.evrow:last-child{border-bottom:0}
+.tipcard{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--accent);border-radius:12px;padding:10px 12px;background:var(--panel2)}
+.tipcard .grow{font-size:14px}
+.calc-eff{display:flex;gap:12px;flex-wrap:wrap;font-size:14px}
+.histo{display:flex;align-items:flex-end;gap:3px;height:90px;margin-top:6px}
+.histo div{flex:1;background:var(--accent);border-radius:3px 3px 0 0;min-height:2px;position:relative}
+.abx > summary{list-style:none;cursor:pointer;display:block}.abx > summary::-webkit-details-marker{display:none}.abone{font-size:14px;margin-top:2px}.abmore{color:var(--accent);font-size:12.5px;white-space:nowrap}.abx[open] .abone{display:none}
+.histo-l{display:flex;gap:3px;font-size:10.5px;color:var(--muted)} .histo-l span{flex:1;text-align:center}
+.atklist{display:flex;flex-direction:column;gap:4px}
+.atklist .evrow b{white-space:nowrap}
+@media (min-width:900px){
+  .gamegrid.g3{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(300px,380px);gap:16px}
+  .gamegrid.g3 .gmid{position:sticky;top:calc(var(--toph,90px) + 12px);max-height:calc(100dvh - var(--toph,90px) - 24px);overflow-y:auto;overscroll-behavior:contain;padding-bottom:70px}
+  body.wide3 .turnbar{right:calc(max(24px, (100vw - 92px - 1800px) / 2 + 24px) + 396px)!important}
+}
 </style>
 </head>
 <body data-army="">
@@ -2408,9 +2442,11 @@ function render(){
   renderTop();
   const m = $("#main"); const st = window.scrollY;
   m.innerHTML = ({ lists:viewLists, build:viewBuild, units:viewUnits, rules:viewRules, game:viewGame, data:viewData }[S.view] || viewLists)();
+  if (PAGE_TIPS[S.view] && !(S.settings.tipsSeen || {})[S.view] && !(S.view === "game" && !(S.game && S.game.role))) m.insertAdjacentHTML("afterbegin", `<div class="tipcard"><span style="font-size:20px">💡</span><div class="grow">${PAGE_TIPS[S.view]}</div><button class="btn small" data-act="tipseen" data-v="${S.view}">Got it</button></div>`);
   window.scrollTo(0, st);
   document.body.classList.toggle("dsmode", S.view === "build" && !!S.dsPage && !wide());
   document.body.classList.toggle("wide", wide());
+  document.body.classList.toggle("wide3", wide3() && S.view === "game");
   if (S.view === "units" && wide() && S.unitsSel) document.querySelectorAll(".usl [data-act=ds]").forEach(e => { if (e.dataset.id === S.unitsSel.id) (e.closest(".picker-row") || e).classList.add("selu"); });
   if (S.view === "build" && S.dsPage && wide()) document.querySelectorAll(".bsl [data-u]").forEach(e => { if (e.dataset.u === S.dsPage) (e.closest(".unit") || e).classList.add("selu"); });
   fitStats(m); measureBars(); if (S.view === "rules") showRTab(false, true); if (S.view === "data") { drawAccWheel(); renderOffline(); } syncWake(); if (S.view === "units" && S.dsFind) applyDsFind();
@@ -2480,9 +2516,17 @@ function viewBuild(){ const l = curList(); const has = S.dsPage && l && D && l.u
   if (has) return dsPageHtml(l); S.dsPage = null; return buildWrap(viewBuild0()); }
 /* ---- Unit page (Build only): a full page for one unit; back button or swipe right returns to the list where you were ---- */
 /* Tablet (900px+): side menu and side-by-side panes. */
+/* One-time tips: a short hint the first time each page opens (handy when a mate picks up the app). */
+const PAGE_TIPS = {
+  lists: "<b>Lists:</b> tap a list to build it, or start a new one. Your lists stay on this device and sync if you've signed in.",
+  build: "<b>Build:</b> open a section and tap <b>Add</b>. Turn on <b>Only what fits</b> to hide units you can't afford. Tap a unit to pick wargear, an Enhancement or your Warlord.",
+  units: "<b>Datasheets:</b> type in the find box to jump to one of your units, or use the chips to jump to a group. Each card shows the statline, so you can compare without opening it.",
+  rules: "<b>Rules:</b> rules are grouped by what's happening in the game (cover, moving, shooting…), so you can find one without knowing its exact name.",
+  game: "<b>Game:</b> the <b>⚡ Now</b> box shows everything for this phase: the checklist, your Stratagems and abilities, and what your opponent could do. Every CP and VP change goes in the event log, with Undo.",
+  data: "<b>Settings:</b> switch edition, load data and missions, and change the look. Tips like this one can be turned back on here." };
 const WIDE_MQ = window.matchMedia("(min-width:900px)");
 const wide = () => WIDE_MQ.matches;
-try { WIDE_MQ.addEventListener("change", () => render()); } catch {}
+try { WIDE_MQ.addEventListener("change", () => render()); window.matchMedia("(min-width:1300px)").addEventListener("change", () => { if (S.view === "game") render(); }); } catch {}
 function openDsPage(uid){ if (wide()) { S.dsPage = uid; render(); const r = $(".bsr"); if (r) r.scrollTop = 0; return; }
   S.dsReturn = window.scrollY; S.dsPage = uid; render(); window.scrollTo(0, 0);
   const m = $("#main"); m.style.transition = "none"; m.style.transform = "translateX(30%)"; m.style.opacity = "0";
@@ -2526,7 +2570,7 @@ function viewBuild0(){
     const ids = (avail[g] || []).sort((a,b) => D.ds[a].name.localeCompare(D.ds[b].name));
     const q = (S.addQ || "").toLowerCase().trim();
     const sr = open ? searchIds(l.army, q, g) : { ids:[], hints:{} };
-    const shown = sr.ids;
+    const shown = fitsFilter(l, sr.ids);
     const ally = ALLY_GROUPS.has(g) ? ALLY_RULES.find(r => r.group === g && r.hosts(fidOf(l.army))) : null;
     return `<details class="sect sectfold${ally ? " allysect" : ""}" aria-label="${esc(g)}"${keepAttr("b-" + g)}>
       <summary class="sect-h"><h3>${esc(catLabel(g, l.army))}${ids.length ? `<span class="sect-n"> · ${ids.length}</span>` : ""}</h3>${ally ? `<span class="muted small">Allies</span>` : ""}<span class="muted small num">${mine.length ? mine.length + " · " + pts + " pts" : "None"}</span></summary><div class="sect-b">
@@ -2534,7 +2578,7 @@ function viewBuild0(){
       ${g === "Crucible of Champions" ? `<div class="small muted allynote">Build your own character: up to 3 in an army, none with an Enhancement. These are narrative rules from The Maelstrom: Crucible of Champions, so check your opponent is happy to use them.</div>` : ""}
       ${mine.map(u => unitCard(l, u, v)).join("")}
       ${ids.length ? `<button class="addbtn" data-act="addopen" data-v="${esc(g)}" aria-expanded="${open}">${open ? SVG.down : "+"} Add ${esc(catOne(g, l.army))}<span class="muted small">${ids.length} available</span></button>` : ""}
-      ${open ? `<div class="adddrop">${ids.length > 8 ? `<input type="search" id="addq" data-in="addq" placeholder="Search by name or ability" value="${esc(S.addQ||"")}" aria-label="Search ${esc(g)}">` : ""}<div id="addres">${dsRows(shown, true, sr.hints)}</div></div>` : ""}
+      ${open ? `<div class="adddrop">${ids.length > 8 ? `<input type="search" id="addq" data-in="addq" placeholder="Search by name or ability" value="${esc(S.addQ||"")}" aria-label="Search ${esc(g)}">` : ""}<div class="row pickbar"><button class="btn small" data-act="pickfits" aria-pressed="${!!S.pickFits}">✓ Only what fits</button><span class="small muted grow">${l.points - v.total >= 0 ? `${l.points - v.total} pts left` : `${v.total - l.points} pts over`}</span></div><div id="addres">${dsRows(shown, true, sr.hints)}</div></div>` : ""}
     </div></details>`;
   }).join("");
   return `<div class="stack">
@@ -2620,7 +2664,7 @@ function unitCard(l, u, v){
   return `<div class="unit${v.unitErr[u.uid]?" has-err":""}${u.warlord?" warlord":""}${S.swipeOpen === u.uid ? " swiped" : ""}">
     <button class="swipedel" data-act="swipedel" data-u="${u.uid}" tabindex="-1" aria-hidden="${S.swipeOpen !== u.uid}">${SVG.trash}<span>Delete</span></button>
     <div class="unit-h" data-act="toggle" data-u="${u.uid}" role="button" tabindex="0" aria-expanded="${open}">
-      <div class="grow"><div class="nm">${esc(d ? unitLabel(l,u) : (u.name||"Unknown unit"))}</div>${d && r ? `<div class="umodels">${unitModels(u)} model${unitModels(u)===1?"":"s"}</div>` : ""}${chips.length?`<div class="chips">${chips.join("")}</div>`:""}</div>
+      <div class="grow"><div class="nm">${esc(d ? unitLabel(l,u) : (u.name||"Unknown unit"))}</div>${d && r ? `<div class="umodels">${unitModels(u)} model${unitModels(u)===1?"":"s"}</div>` : ""}${d ? statMini(u.ds) : ""}${chips.length?`<div class="chips">${chips.join("")}</div>`:""}</div>
       <span class="pts num">${unitCost(u)+enhCost(u)}</span>${open?SVG.down:SVG.chev}
     </div>${body}</div>`;
 }
@@ -2632,7 +2676,7 @@ function stratRow(s, cpLeft, useP){
   const nm = s.name.toLowerCase().replace(/\b\w+/g, (w, i) => i > 0 && /^(of|the|and|for|in|on|to|a|an)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1));
   const nocp = arguments.length === 2 && typeof cpLeft === "number" && num(s.cp_cost) > cpLeft;
   return `<details class="srow t-${lc(s.turn).startsWith("your") ? "you" : lc(s.turn).startsWith("opponent") ? "opp" : "either"}${nocp ? " nocp" : ""}"><summary><span class="sname">${esc(nm)}</span><span class="cpbox">${esc(s.cp_cost)} CP</span>${starBtn("strat:" + s.id, nm)}<span class="tags">${turnTag(s.turn)}${phaseTag(s.phase)}</span></summary>
-    ${useP !== undefined && S.game ? (() => { const used = ((S.game.used || {})[usedKey(S.game)] || []).some(x => x.id === s.id && x.p === useP); return `<div class="row" style="margin:6px 0"><button class="btn small${used ? "" : " primary"}" data-act="suse" data-id="${esc(s.id)}" data-p="${useP}" data-cp="${num(s.cp_cost)}">${used ? `Undo (give back ${num(s.cp_cost)} CP)` : `Use · −${num(s.cp_cost)} CP`}</button>${used ? `<span class="pill ok">Used this phase</span>` : ""}</div>`; })() : ""}
+    ${useP !== undefined && S.game ? (() => { const used = ((S.game.used || {})[usedKey(S.game)] || []).some(x => x.id === s.id && x.p === useP); return `<div class="row" style="margin:6px 0"><button class="btn small${used ? "" : " primary"}" data-act="suse" data-id="${esc(s.id)}" data-n="${esc(nm)}" data-p="${useP}" data-cp="${num(s.cp_cost)}">${used ? `Undo (give back ${num(s.cp_cost)} CP)` : `Use · −${num(s.cp_cost)} CP`}</button>${used ? `<span class="pill ok">Used this phase</span>` : ""}</div>`; })() : ""}
     <div class="rich">${sanitize(s.description)}</div></details>`;
 }
 function detBox(army, d, l, compact){
@@ -2664,7 +2708,7 @@ function listDsHtml(l, keyPfx = ""){
           const part = (x, role) => {
             const wp = unitWeapons(x), e = x.enh && D.enhById[x.enh];
             const rows = costRows(x.ds), r = rows.find(y => y.line === x.line) || rows[0];
-            return `${role ? `<div class="attach-h"><span class="pill acc">${role}</span> <b>${esc(unitLabel(l,x))}</b> <span class="muted small">${r ? esc(plain(r.label)) + " · " : ""}${unitCost(x)+enhCost(x)} pts${x.warlord ? " · Warlord" : ""}</span></div>` : ""}${keyPfx ? trackHtml("me", x) : ""}
+            return `${role ? `<div class="attach-h"><span class="pill acc">${role}</span> <b>${esc(unitLabel(l,x))}</b> <span class="muted small">${r ? esc(plain(r.label)) + " · " : ""}${unitCost(x)+enhCost(x)} pts${x.warlord ? " · Warlord" : ""}</span></div>` : ""}${keyPfx ? trackHtml("me", x) + markBtns("me", x) : ""}
               ${e ? `<div class="card"><div class="sec-h">Enhancement · ${esc(e.name)}</div><div class="rich">${sanitize(e.description)}</div></div>` : ""}
               ${wgPicks(x).length ? `<div class="small"><b>Wargear picked:</b> ${wgPicks(x).map(p => esc(p.label)).join("; ")}</div>` : ""}
               ${x.notes && x.notes.trim() ? `<div class="small"><b>Notes:</b> ${esc(x.notes)}</div>` : ""}
@@ -2676,10 +2720,10 @@ function listDsHtml(l, keyPfx = ""){
           const title = leaders.length ? `${leaders.map(x => esc(unitLabel(l,x))).join(" + ")} + ${esc(unitLabel(l,u))}` : esc(unitLabel(l,u));
           if (leaders.length) {
             const one = (x, role) => { const rr = costRows(x.ds), r2 = rr.find(y => y.line === x.line) || rr[0];
-              return `<details class="mcard${keyPfx && isDead("me", x) ? " unit-dead" : ""}"${keyPfx ? keepAttr(keyPfx + x.uid) : ""}><summary><span class="kind">${role}</span><b>${esc(unitLabel(l,x))}</b><span class="muted small">${r2 ? esc(plain(r2.label)) + " · " : ""}${unitCost(x)+enhCost(x)} pts${x.warlord ? " · Warlord" : ""}</span>${keyPfx ? trackChip("me", x) : ""}</summary><div class="stack" style="padding-bottom:6px">${part(x, "")}</div></details>`; };
+              return `<details class="mcard${keyPfx && isDead("me", x) ? " unit-dead" : ""}"${keyPfx ? keepAttr(keyPfx + x.uid) : ""}><summary><span class="kind">${role}</span><b>${esc(unitLabel(l,x))}</b><span class="muted small">${r2 ? esc(plain(r2.label)) + " · " : ""}${unitCost(x)+enhCost(x)} pts${x.warlord ? " · Warlord" : ""}</span>${statMini(x.ds)}${keyPfx ? trackChip("me", x) + markChips("me", x) : ""}</summary><div class="stack" style="padding-bottom:6px">${part(x, "")}</div></details>`; };
             return `<div class="attbox"><div class="attbox-h"><span class="kind">Attached unit</span><b>${title}</b><span class="muted small">${total} pts together</span></div>${leaders.map(x => one(x, "Leader")).join("")}${one(u, "Bodyguard")}</div>`;
           }
-          return `<details class="mcard${leaders.length ? " attached" : ""}${keyPfx && [...leaders, u].every(x => isDead("me", x)) ? " unit-dead" : ""}"${keyPfx ? keepAttr(keyPfx + u.uid) : ""}><summary>${leaders.length ? `<span class="kind">Attached unit</span>` : ""}<b>${title}</b><span class="muted small">${leaders.length ? "" : (r ? esc(plain(r.label)) + " · " : "")}${total} pts${!leaders.length && u.warlord ? " · Warlord" : ""}</span>${keyPfx ? ([...leaders, u].every(x => isDead("me", x)) ? DEADTAG : [...leaders, u].map(x => trackChip("me", x)).join("")) : ""}</summary>
+          return `<details class="mcard${leaders.length ? " attached" : ""}${keyPfx && [...leaders, u].every(x => isDead("me", x)) ? " unit-dead" : ""}"${keyPfx ? keepAttr(keyPfx + u.uid) : ""}><summary>${leaders.length ? `<span class="kind">Attached unit</span>` : ""}<b>${title}</b><span class="muted small">${leaders.length ? "" : (r ? esc(plain(r.label)) + " · " : "")}${total} pts${!leaders.length && u.warlord ? " · Warlord" : ""}</span>${leaders.length ? "" : statMini(u.ds)}${keyPfx ? ([...leaders, u].every(x => isDead("me", x)) ? DEADTAG : [...leaders, u].map(x => trackChip("me", x)).join("") + markChips("me", u)) : ""}</summary>
             <div class="stack" style="padding-bottom:6px">${leaders.length ? leaders.map(x => part(x, "Leader")).join("") + part(u, "Bodyguard") : part(u, "")}</div></details>`;
         }).join("");
         if (!cards) return "";
@@ -2780,13 +2824,29 @@ function searchIds(army, q, role){
     .sort((a,b) => (!!hints[a] - !!hints[b]) || D.ds[a].name.localeCompare(D.ds[b].name));
   return { ids, hints };
 }
+/* Long abilities get a short first line; the full rule opens underneath. Short ones are shown whole. */
+function abOneLiner(desc){ const t = plain(desc).replace(/^■\s*/, ""); if (t.length < 150) return "";
+  let one = (t.match(/^.*?[.!?](?=\s|$)/) || [t])[0]; if (one.length < 60 || /(use|select) this ability\.?$/i.test(one)) one = (t.match(/^.*?[.!?].*?[.!?](?=\s|$)/) || [one])[0];
+  if (one.length > t.length * 0.8) return "";
+  return one.length > 170 ? one.slice(0, 165).replace(/\s+\S*$/, "") + "…" : one; }
+/* A one-line statline (M · T · W · Sv · Inv · FNP · Ld · OC) to spot and compare units without opening them. */
+function statMini(id){ const m = (D.models[id] || [])[0]; if (!m) return "";
+  const sv = v => /^\d$/.test(String(v || "")) ? v + "+" : v;
+  const fnp = (D.abil[id] || []).map(a => { const g = a.ability_id && D.abilities[a.ability_id]; return /feel no pain/i.test(a.name || (g && g.name) || "") ? (a.parameter || "") : ""; }).find(Boolean);
+  const bits = [["M", m.m], ["T", m.t], ["W", m.w], ["Sv", sv(m.sv)], m.inv_sv && m.inv_sv !== "-" ? ["Inv", sv(m.inv_sv)] : null, fnp ? ["FNP", fnp] : null, ["Ld", m.ld], ["OC", m.oc]].filter(Boolean);
+  return `<span class="mstat">${bits.map(([k, v]) => `<span><i>${k}</i>${esc(v || "–")}</span>`).join("")}</span>`; }
+/* Add Unit "Only what fits": hide units that can't be afforded with the points left, or are already at their maximum. */
+function fitsFilter(l, ids){ if (!S.pickFits || !l) return ids; const left = l.points - validate(l).total;
+  return ids.filter(id => { const c = costRows(id); return (!c.length || Math.min(...c.map(x => x.cost)) <= left) && l.units.filter(u => u.ds === id).length < maxOf(id); }); }
+/* "5: 80 · 10: 160" so you can see every size and price before opening the unit. */
+function sizesLine(id){ const c = costRows(id); if (c.length < 2) return ""; return c.map(x => `${modelsOfLabel(x.label)}: ${x.cost}`).join(" · "); }
 function dsRows(ids, addable, hints = {}){
   if (!ids.length) return `<div class="muted" style="padding:12px 0">No datasheets match.</div>`;
   const l = curList();
   return ids.map(id => {
     const c = costRows(id); const min = c.length ? Math.min(...c.map(x=>x.cost)) : null;
     const taken = l ? l.units.filter(u => u.ds === id).length : 0, mx = maxOf(id);
-    return `<div class="picker-row"><div class="nm" data-act="ds" data-id="${id}" role="button" tabindex="0">${esc(D.ds[id].name)}${isLegends(id) ? ` <span class="pill legend">Legends</span>` : ""}<small>${min!==null?min+" pts":"No points"}${c.length>1?"+":""}${addable && taken?` · ${taken}/${mx} taken`:""}${hints[id] ? ` · <span class="hint">has ${esc(hints[id].length > 40 ? hints[id].slice(0,38) + "…" : hints[id])}</span>` : ""}</small></div>
+    return `<div class="picker-row"><div class="nm" data-act="ds" data-id="${id}" role="button" tabindex="0">${esc(D.ds[id].name)}${isLegends(id) ? ` <span class="pill legend">Legends</span>` : ""}${statMini(id)}<small>${min!==null ? (sizesLine(id) ? sizesLine(id) + " pts" : min + " pts") : "No points"}${addable && taken?` · <b>${taken} in list · max ${mx}</b>`:""}${hints[id] ? ` · <span class="hint">has ${esc(hints[id].length > 40 ? hints[id].slice(0,38) + "…" : hints[id])}</span>` : ""}</small></div>
       ${addable ? `<button class="btn small${taken>=mx?"":" primary"}" data-act="add" data-id="${id}" aria-label="Add ${esc(D.ds[id].name)}"${taken>=mx?" disabled":""}>Add</button>` : SVG.chev}</div>`;
   }).join("");
 }
@@ -2969,7 +3029,8 @@ function dsBody(id, opt = {}){
     ${opt.pick ? wpick() : wtable("ranged") + wtable("melee")}
     <div><div class="sec-h">Abilities</div>
       ${core.length ? `<div class="chips" style="margin-bottom:6px">${core.map(a => ruleFor(a.name) ? `<button class="pill kwpill" data-act="rule" data-k="${esc(a.name)}">${esc(a.type)}: ${esc(a.name)}${a.param?" "+esc(a.param):""}</button>` : `<span class="pill">${esc(a.type)}: ${esc(a.name)}${a.param?" "+esc(a.param):""}</span>`).join("")}</div>` : ""}
-      ${other.map(a => `<div class="ab"><b class="n">${esc(a.name)}</b>${a.param?` <span class="muted">${esc(a.param)}</span>`:""}${/^wargear/i.test(a.type)?` <span class="small muted">(Wargear)</span>`:""}<div class="rich">${sanitize(a.desc)}</div></div>`).join("")}
+      ${other.map(a => { const one = abOneLiner(a.desc), head = `<b class="n">${esc(a.name)}</b>${a.param?` <span class="muted">${esc(a.param)}</span>`:""}${/^wargear/i.test(a.type)?` <span class="small muted">(Wargear)</span>`:""}`;
+        return one ? `<details class="ab abx"><summary>${head}<div class="abone">${esc(one)} <span class="abmore">Read the whole rule</span></div></summary><div class="rich">${sanitize(a.desc)}</div></details>` : `<div class="ab">${head}<div class="rich">${sanitize(a.desc)}</div></div>`; }).join("")}
     </div>
     ${d.damaged_w ? `<div class="card"><div class="sec-h">Damaged: ${esc(d.damaged_w)} wounds remaining</div><div class="rich">${sanitize(d.damaged_description)}</div></div>` : ""}
     ${leads.length || d.leader_head ? `<div><div class="sec-h">Leader</div>${d.leader_head?`<div class="rich">${sanitize(d.leader_head)}</div>`:""}${leads.length?`<ul class="rich">${leads.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>`:""}${d.leader_footer?`<div class="rich">${sanitize(d.leader_footer)}</div>`:""}</div>` : ""}
@@ -3050,6 +3111,16 @@ function trackHtml(side, u){
     ${t.dead ? `<span class="pill err">Destroyed</span>` : t.half ? `<span class="pill warn">Below Half-strength</span>` : ""}
   </div>`;
 }
+/* Quick markers without counting models: Battle-shocked and Below Half-strength. They feed the Command phase battle-shock reminder. */
+const markOf = (side, u) => ((S.game || {}).marks || {})[side + ":" + u.uid] || {};
+function markChips(side, u){ const m = markOf(side, u); return (m.shock ? `<span class="pill err">⚡ Shocked</span>` : "") + (m.half && !((S.game || {}).track || {})[side + ":" + u.uid] ? `<span class="pill warn">½ Half</span>` : ""); }
+function markBtns(side, u){ const m = markOf(side, u), k = esc(side + ":" + u.uid);
+  return `<div class="row markrow"><button class="btn small${m.shock ? " on" : ""}" data-act="gmark" data-k="${k}" data-f="shock" aria-pressed="${!!m.shock}">⚡ Battle-shocked</button><button class="btn small${m.half ? " on" : ""}" data-act="gmark" data-k="${k}" data-f="half" aria-pressed="${!!m.half}">½ Below half-strength</button></div>`; }
+/* Units that need a battle-shock test or are shocked, for one side. */
+function shockInfo(g, side){ const l = side === "me" ? S.lists.find(x => x.id === g.listId) : g.opp; if (!l || !D) return { half:[], shocked:[] };
+  const us = l.units.filter(u => D.ds[u.ds] && !isDead(side, u));
+  return { half: us.filter(u => ((g.track || {})[side + ":" + u.uid] && trackInfo(side, u).half) || markOf(side, u).half).map(u => unitLabel(l, u)),
+    shocked: us.filter(u => markOf(side, u).shock).map(u => unitLabel(l, u)) }; }
 function armyRulesHtml(l, key){
   const ab = armyRules(l.army), dr = l.det ? detRules(l.army, listDets(l)) : [], en = l.units.filter(u => u.enh && D.enhById[u.enh]);
   if (!ab.length && !dr.length && !en.length) return "";
@@ -3309,7 +3380,7 @@ function calcHtml(){
   const abRow = e => `<label class="check abfx${defFx.includes(e) ? " abdef" : ""}"><input type="checkbox" data-ch="calcab" data-id="${esc(e.id)}"${isOn(e) ? " checked" : ""}><span><b>${esc(e.name)}</b> <span class="muted small">· ${esc(e.src)}</span><span class="abtx">${esc(e.text)}</span></span></label>`;
   let res = "";
   if (w && tg) { const ro = Object.assign({}, c, { fx: fxFor(wp) }), rf = Math.max(1, num(c.firing)), r = calcAttack(w, rf, tg, ro);
-    const rkey = [wp.key, tg.name, rf, JSON.stringify([c.half, c.cover, c.still, c.charged, c.plunge, c.indirect, c.indirSeen, c.rrHit, c.rrWound])].join("|"); S.rollCtx = { w, firing: rf, tg, o: ro, key: rkey }; if (S.lastRoll && S.lastRoll.key !== rkey) S.lastRoll = null;
+    const rkey = [wp.key, tg.name, rf, JSON.stringify([c.half, c.cover, c.still, c.charged, c.plunge, c.indirect, c.indirSeen, c.rrHit, c.rrWound])].join("|"); S.rollCtx = { w, firing: rf, tg, o: ro, key: rkey, label: `${ag.label} · ${plain(w.name)} ×${rf}`, pts: ag.members.reduce((a, u) => a + unitCost(u) + enhCost(u), 0) }; if (S.lastRoll && S.lastRoll.key !== rkey) S.lastRoll = null;
     const f = x => x >= 10 ? x.toFixed(0) : x.toFixed(1);
     const counted = [r.k.lethal && "Lethal Hits", r.k.sustained && "Sustained Hits", r.k.dev && "Devastating Wounds", r.k.torrent && "Torrent", r.k.twin && "Twin-linked", r.k.blast && "Blast", r.k.cleave && is11() && "Cleave", r.k.psychic && is11() && "Psychic", r.k.melta && "Melta", r.k.rapid && "Rapid Fire", r.k.lance && "Lance", r.k.heavy && "Heavy", r.k.anti.length && "Anti-"].filter(Boolean);
     res = `<div class="calcres">
@@ -3321,6 +3392,10 @@ function calcHtml(){
       <div class="crow big2"><span>Models killed (≈)</span><b>${f(r.kills)} <small>of ${tg.models}</small></b></div>
       <button class="btn primary" data-act="calcroll" style="margin:6px 0">🎲 Roll the dice</button>
       <div id="rollres">${S.lastRoll ? rollHtml(S.lastRoll.x) : ""}</div>
+      ${(() => { const ap = ag.members.reduce((a, u) => a + unitCost(u) + enhCost(u), 0), tp = dg.members.reduce((a, u) => a + unitCost(u) + enhCost(u), 0), gone = tp * Math.min(1, r.kills / Math.max(1, tg.models));
+        return ap && tp ? `<div class="calc-eff"><span>≈ <b>${Math.round(gone)}</b> of ${tp} pts removed</span><span>Efficiency <b>${(gone / ap).toFixed(2)}</b> <span class="muted small">pts per pt of ${esc(ag.label)} (${ap} pts)</span></span></div>` : ""; })()}
+      <div class="row"><button class="btn small" data-act="calcstack">➕ Add to combined attack</button><button class="btn small" data-act="calcswap">⇄ Swap sides</button></div>
+      ${distHtml(S.rollCtx)}
       <div class="small muted">Averages over many rolls, not a promise.${counted.length ? " Counted: " + counted.join(", ") + "." : ""}${r.fnpN ? ` Feel No Pain ${r.fnpN}+ included.` : ""}${dg.members.length > 1 ? ` Wounds go to ${esc(D.ds[dg.body.ds].name)} first, so their stats are used.` : ""}</div></div>`; }
   const wOpts = ag.members.length > 1 ? ag.members.map(u => `<optgroup label="${esc(D.ds[u.ds].name)}">${wps.filter(x => x.u === u).map(x => opt(x.key, x.w.name + " (" + (x.melee ? "melee" : x.w.range + '"') + ")", c.weapon)).join("")}</optgroup>`).join("")
     : wps.map(x => opt(x.key, x.w.name + " (" + (x.melee ? "melee" : x.w.range + '"') + ")", c.weapon)).join("");
@@ -3333,8 +3408,25 @@ function calcHtml(){
     ${sit ? `<div class="calcopts">${sit}</div>` : ""}
     ${wpFx.length ? `<details class="dsub abfxbox" open><summary>Abilities in play · ${wpFx.filter(isOn).length} of ${wpFx.length} on</summary><div class="small muted" style="margin:4px 0 6px">Found on these units' rules. Ticked ones are counted; untick any that don't apply right now.</div>${wpFx.map(abRow).join("")}</details>` : ""}
     <div class="row">${sel("rrHit", [["","No re-rolls"],["1","Re-roll 1s"],["all","Re-roll all"]].map(([v,t]) => opt(v,t,c.rrHit||"")).join(""), "", "Extra hit re-rolls")}${sel("rrWound", [["","No re-rolls"],["1","Re-roll 1s"],["all","Re-roll all"]].map(([v,t]) => opt(v,t,c.rrWound||"")).join(""), "", "Extra wound re-rolls")}</div>
-    ${res}`;
+    ${res}${stackHtml(c, tg, dg)}`;
 }
+/* Chance of each result, from 800 simulated rolls. */
+function distHtml(ctx){ if (!ctx) return ""; const N = 800, byK = ctx.tg.models > 1, cnt = []; let mx = 0;
+  for (let i = 0; i < N; i++) { const x = rollAttack(ctx.w, ctx.firing, ctx.tg, ctx.o), v = byK ? x.kills : Math.min(x.dmg, ctx.tg.w); cnt[v] = (cnt[v] || 0) + 1; if (v > mx) mx = v; }
+  mx = Math.min(mx, 24); const pc = v => (cnt[v] || 0) / N, atLeast = v => { let a = 0; for (let i = v; i < cnt.length; i++) a += cnt[i] || 0; return a / N; };
+  const peak = Math.max(...Array.from({ length: mx + 1 }, (_, v) => pc(v)), 0.01), P = x => Math.round(x * 100) + "%";
+  const keyRows = byK ? [[1, "chance of killing at least 1"], [Math.ceil(ctx.tg.models / 2), "chance of killing half or more"], [ctx.tg.models, "chance of wiping the unit"]] : [[1, "chance of at least 1 damage"], [ctx.tg.w, "chance it's destroyed"]];
+  return `<details class="dsub" open><summary>Chance of each result · ${byK ? "models killed" : "damage"}</summary>
+    <div class="histo">${Array.from({ length: mx + 1 }, (_, v) => `<div style="height:${Math.round(pc(v) / peak * 100)}%" title="${v}: ${P(pc(v))}"></div>`).join("")}</div>
+    <div class="histo-l">${Array.from({ length: mx + 1 }, (_, v) => `<span>${v}</span>`).join("")}</div>
+    <div class="small" style="margin-top:6px">${[...new Map(keyRows.map(r => [r[0], r])).values()].filter(r => r[0] > 0).map(([v, t]) => `<b>${P(atLeast(v))}</b> ${t}`).join(" · ")}</div></details>`; }
+/* Combined attack: several weapons or units into the same target. */
+function stackHtml(c, tg, dg){ const st = (c.stack || []).filter(x => x.tgt === c.target); if (!st.length || !tg) return "";
+  const rows = st.map(x => ({ x, r: calcAttack(x.w, x.firing, tg, x.o) })), dmg = rows.reduce((a, y) => a + y.r.dmg, 0), kills = Math.min(tg.models, rows.reduce((a, y) => a + y.r.kills, 0));
+  const ap = st.reduce((a, x) => a + x.pts, 0), tp = dg.members.reduce((a, u) => a + unitCost(u) + enhCost(u), 0), gone = tp * kills / Math.max(1, tg.models);
+  return `<div class="card stack" style="gap:6px"><b>Combined attack on ${esc(tg.name)} · ${st.length}</b><div class="atklist">${rows.map((y, i) => `<div class="evrow"><span class="grow">${esc(y.x.label)}</span><b class="num">${y.r.dmg.toFixed(1)} dmg</b><button class="btn small" data-act="calcunstack" data-i="${c.stack.indexOf(y.x)}" aria-label="Remove">✕</button></div>`).join("")}</div>
+    <div class="calc-eff"><span>Together: <b>${dmg.toFixed(1)}</b> damage, ≈ <b>${kills.toFixed(1)}</b> of ${tg.models} killed</span>${ap ? `<span>Efficiency <b>${(gone / ap).toFixed(2)}</b></span>` : ""}</div>
+    <div class="small muted">Each weapon is worked out on its own and added together, so this is a rough guide when damage spills between models.</div><button class="btn small" data-act="calcclear">Clear combined attack</button></div>`; }
 function openCalc(){ openSheet("calc", "Damage calculator", calcHtml()); }
 
 function gameDsHtml(g){
@@ -3353,7 +3445,7 @@ function oppHtml(g){
     <label class="f" for="g-oppname-in">Army name<input type="text" id="g-oppname-in" data-in="goppname" value="${esc(o.name)}"></label>
     <div class="small muted">${esc(armyName(o.army, o))}${o.det ? " · " + esc(detNames(o)) : ""}</div>${targetPicker("opp")}${armyRulesHtml(o, "g-opprules")}
     ${o.units.filter(u => D.ds[u.ds]).map(u => { const rows = costRows(u.ds), r = rows.find(x => x.line === u.line) || rows[0]; const e = u.enh && D.enhById[u.enh];
-      return `<details class="mcard${isDead("opp", u) ? " unit-dead" : ""}"${keepAttr("go-" + u.uid)}><summary><b>${esc(unitLabel(o,u))}</b><span class="muted small">${r ? esc(plain(r.label)) + " · " : ""}${unitCost(u)+enhCost(u)} pts${u.warlord ? " · Warlord" : ""}</span>${trackChip("opp", u)}</summary><div class="stack" style="padding-bottom:6px">${trackHtml("opp", u)}
+      return `<details class="mcard${isDead("opp", u) ? " unit-dead" : ""}"${keepAttr("go-" + u.uid)}><summary><b>${esc(unitLabel(o,u))}</b><span class="muted small">${r ? esc(plain(r.label)) + " · " : ""}${unitCost(u)+enhCost(u)} pts${u.warlord ? " · Warlord" : ""}</span>${statMini(u.ds)}${trackChip("opp", u)}${markChips("opp", u)}</summary><div class="stack" style="padding-bottom:6px">${trackHtml("opp", u)}${markBtns("opp", u)}
         ${e ? `<div class="card"><div class="sec-h">Enhancement · ${esc(e.name)}</div><div class="rich">${sanitize(e.description)}</div></div>` : ""}
         ${dsBody(u.ds, { weapons: unitWeapons(u), compact:true, vs: targetFor("opp") })}</div></details>`; }).join("")}
     <div class="row"><button class="btn small" data-act="oppimport">Replace</button><button class="btn small danger" data-act="oppclear">Remove</button></div></div></details>`;
@@ -3369,6 +3461,14 @@ function terrainHtml(g){
     <details class="dsub" style="margin-top:8px"><summary>All layouts · ${M.layouts.length}</summary><div class="lgrid" style="margin-top:8px">${M.layouts.map(th).join("")}</div></details></div></details>`;
 }
 function keepOpen(k){ return ` data-keep="${k}"${S.keep[k] === false ? "" : " open"}`; }
+/* Who takes the first turn is its own roll-off, separate from Attacker and Defender. */
+const needFirst = g => !!g.role && !g.firstTurn;
+function firstPickHtml(g){
+  return `<div class="rolepick"><div class="sec-h">Who takes the first turn?</div><div class="small muted">After both armies have deployed, roll off. The winner takes the first turn.${g.froll ? ` <b>Last roll: you ${g.froll[0]}, ${esc(g.names[1])} ${g.froll[1]}.</b>` : ""}</div>
+    <button class="btn" data-act="gfroll">🎲 Roll off for me</button>
+    <div class="row"><button class="btn rolebtn grow" data-act="gfirst" data-v="me"><b>I go first</b></button><button class="btn rolebtn grow" data-act="gfirst" data-v="opp"><b>${esc(g.names[1])} goes first</b></button></div>
+    <button class="linkbtn" data-act="grole" data-v="">← Change Attacker / Defender</button></div>`;
+}
 function battleHtml(g, setup = ""){
   const lists = S.lists;
   const { l, list } = stratsNow(g);
@@ -3376,23 +3476,25 @@ function battleHtml(g, setup = ""){
   return `<div class="card stack battle">
     <div class="row"><h3 class="grow">Battle mode</h3><span class="pill acc num">Round ${g.round}</span></div>
     <label class="f" for="glist">Your army<select id="glist" data-ch="glist"><option value="">Choose a list…</option>${lists.map(x => `<option value="${x.id}"${g.listId===x.id?" selected":""}>${esc(x.name)} (${esc(armyName(x.army, x))})</option>`).join("")}</select></label>
-    ${!g.role ? `<div class="rolepick"><div class="sec-h">Attacker or defender?</div><div class="small muted">Choose before the game starts. The Attacker takes the first turn and is always the left column in victory points.</div>
-      <div class="row"><button class="btn rolebtn grow" data-act="grole" data-v="att"><b>I'm the Attacker</b><span class="small">I go first</span></button><button class="btn rolebtn grow" data-act="grole" data-v="def"><b>I'm the Defender</b><span class="small">Opponent goes first</span></button></div><button class="linkbtn" data-act="gtable" data-v="0">← Back to battlefield setup</button></div>`
-    : `<div class="row small"><span class="pill pl-me-pill">You: ${g.role === "att" ? "Attacker" : "Defender"}</span><span class="pill pl-opp-pill">Opponent: ${g.role === "att" ? "Defender" : "Attacker"}</span>${g.round === 1 && g.phase === 0 && g.turn === (g.role === "att" ? "me" : "opp") ? `<span class="grow"></span><button class="btn small" data-act="grole" data-v="">Change</button>` : ""}</div>
+    ${!g.role ? `<div class="rolepick"><div class="sec-h">Attacker or defender?</div><div class="small muted">Roll off: the winner chooses. The Attacker is always the left column in victory points. Who takes the first turn is a separate roll-off after you deploy.</div>
+      <div class="row"><button class="btn rolebtn grow" data-act="grole" data-v="att"><b>I'm the Attacker</b><span class="small">Opponent defends</span></button><button class="btn rolebtn grow" data-act="grole" data-v="def"><b>I'm the Defender</b><span class="small">Opponent attacks</span></button></div><button class="linkbtn" data-act="gtable" data-v="0">← Back to battlefield setup</button></div>`
+    : needFirst(g) ? firstPickHtml(g)
+    : `<div class="row small"><span class="pill pl-me-pill">You: ${g.role === "att" ? "Attacker" : "Defender"}</span><span class="pill pl-opp-pill">Opponent: ${g.role === "att" ? "Defender" : "Attacker"}</span><span class="pill">${g.firstTurn === "me" ? "You went first" : esc(g.names[1]) + " went first"}</span>${g.round === 1 && g.phase === 0 && g.turn === g.firstTurn ? `<span class="grow"></span><button class="btn small" data-act="grole" data-v="">Change</button>` : ""}</div>
     <div class="seg" role="group" aria-label="Whose turn">${gOrder(g).map(p => p === 0 ? `<button class="pl-me-b" data-act="gturn" data-v="me" aria-pressed="${g.turn==="me"}">${turnName(g.names[0])}</button>` : `<button class="pl-opp-b" data-act="gturn" data-v="opp" aria-pressed="${g.turn==="opp"}">${turnName(g.names[1])}</button>`).join("")}</div>
     ${S.settings.turnMode ? `<div class="small muted">Show Stratagems and abilities for</div>` : ""}
     <div class="phases${S.settings.turnMode ? " phases-filter" : ""}" role="group" aria-label="Phase">${PHASES.map((p,i) => `<button data-act="gphase" data-v="${i}" aria-pressed="${g.phase===i}" aria-label="${p} phase">${["Command","Move","Shoot","Charge","Fight"][i]}</button>`).join("")}</div>
     <div class="row"><span class="small muted grow">${S.settings.turnMode ? `${who} turn · round ${g.round}` : `${who} ${PHASES[g.phase]} phase${g.phase===0 ? " · both players gained 1CP" : ""}`}</span><button class="btn primary" data-act="gnext"${S.settings.turnMode ? ` data-end="1"` : ""}>${S.settings.turnMode ? "End turn →" : g.phase === PHASES.length - 1 ? "End turn →" : "Next phase →"}${!S.settings.turnMode && chkLeft(g) ? ` <small class="nxleft">${chkLeft(g)} to do</small>` : ""}</button></div>
+    <div class="nowbox"><div class="now-h"><span class="grow">⚡ Now · ${S.settings.turnMode ? "this turn" : PHASES[g.phase] + " phase"}</span>${chkLeft(g) && (!S.settings.turnMode || g.phase === 0) ? `<span class="pill warn">${chkLeft(g)} to do</span>` : `<span class="pill ok">✓ Done</span>`}</div>
     ${!S.settings.turnMode || g.phase === 0 ? phaseChecklistHtml(g) : ""}`}
-    ${!g.role ? "" : l ? `<details class="fold"${keepOpen("g-strats")}><summary class="sec-h">Stratagems you can use now · ${list.length}</summary>
+    ${!g.role || needFirst(g) ? "" : l ? `<details class="fold"${keepOpen("g-strats")}><summary class="sec-h">${g.turn === "me" ? "Your Stratagems now" : "Your reactions now"} · ${list.length}</summary>
       <div class="cpnote">You have <b>${num(g.cp[0])} CP</b>.${list.some(s => num(s.cp_cost) > num(g.cp[0])) ? " Faded ones cost more than you have." : ""}</div>
       ${list.length ? list.map(s => stratRow(s, num(g.cp[0]), 0)).join("") : `<div class="small muted">Nothing usable in this phase.</div>`}
       ${!l.det ? `<div class="small muted">Pick a detachment for this list to see its stratagems too.</div>` : ""}
       ${useChal() && challengerStrats().length ? `<label class="f" for="gchal" style="margin-top:8px">Challenger card you hold<select id="gchal" data-ch="gchal"><option value="">None</option>${challengerStrats().map(s => { const nm = s.name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); return `<option value="${esc(s.name)}"${lc(g.chal||"") === lc(s.name) ? " selected" : ""}>${esc(nm)}</option>`; }).join("")}</select></label>` : ""}</details>
-      ${(() => { const ab = abilitiesNow(l, PHASES[g.phase]); return `<details class="fold"${keepOpen("g-abil")}><summary class="sec-h">Abilities that matter now · ${ab.length}</summary>${ab.length ? ab.map(a => `<details class="srow"><summary><span class="sname">${esc(a.name)}</span><span></span><span class="tags"><span class="abwho">${esc(a.who)}</span></span></summary><div class="rich">${sanitize(a.html)}</div></details>`).join("") : `<div class="small muted">None of your army's abilities mention this phase.</div>`}</details>`; })()}` : `<div class="small muted">Choose your list to see which stratagems and abilities you can use each phase.</div>`}
-    ${g.role && g.phase >= 2 ? `<button class="btn" data-act="calcopen" data-side="${g.turn === "me" ? "me" : "opp"}">🎲 Damage calculator <span class="muted small">hit, wound and save odds</span></button>` : ""}
+      ${(() => { const ab = abilitiesNow(l, PHASES[g.phase]); return `<details class="fold"${keepOpen("g-abil")}><summary class="sec-h">Your units' abilities now · ${ab.length}</summary>${ab.length ? ab.map(a => `<details class="srow"><summary><span class="sname">${esc(a.name)}</span><span></span><span class="tags"><span class="abwho">${esc(a.who)}</span></span></summary><div class="rich">${sanitize(a.html)}</div></details>`).join("") : `<div class="small muted">None of your army's abilities mention this phase.</div>`}</details>`; })()}` : `<div class="small muted">Choose your list to see which stratagems and abilities you can use each phase.</div>`}
+    ${g.role && !needFirst(g) ? oppStratsHtml(g) + "</div>" : ""}
+    ${g.role && !needFirst(g) && g.phase >= 2 ? `<button class="btn" data-act="calcopen" data-side="${g.turn === "me" ? "me" : "opp"}">🎲 Damage calculator <span class="muted small">hit, wound and save odds</span></button>` : ""}
     ${g.role && S.settings.phaseTips !== false ? (() => { const t = tipsFor()[PHASES[g.phase]] || []; const plan = ["Round 1: skirmish with cheap units, keep your hammers safe, grab the middle.", "Round 2: look for the bad trade you can punish; start bringing your hammers in.", "Round 3: if you have the edge, commit hard. This is usually the turn that decides it.", "Round 4: kills only matter if they win or deny points now. Grab and hold.", "Round 5: everything goes for points; nothing after this turn matters."][Math.min(4, g.round - 1)]; const pick = [plan, ...t.slice(0, 3)]; return pick.length ? `<details class="fold tipsfold"${keepAttr("g-tips")}><summary class="sec-h">Tips for this phase · ${pick.length}</summary><ul class="tips">${pick.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""; })() : ""}
-    ${g.role ? oppStratsHtml(g) : ""}
     ${S.marks.length ? `<details class="dsub"><summary>★ Your bookmarks · ${S.marks.length}</summary>${marksHtml()}</details>` : ""}
     ${setup ? `<div class="stack battle-missions">${setup}</div>` : ""}
   </div>`;
@@ -3401,12 +3503,15 @@ function battleHtml(g, setup = ""){
 const chkKey = g => `${g.round}-${g.turn}-${g.phase}`;
 function phaseChecklist(g){
   const me = g.turn === "me", side = me ? "me" : "opp", l = me ? S.lists.find(x => x.id === g.listId) : g.opp, e11 = is11();
-  const half = l && D ? l.units.filter(u => D.ds[u.ds] && (g.track || {})[side + ":" + u.uid]).filter(u => trackInfo(side, u).half).map(u => unitLabel(l, u)) : [];
+  const { half, shocked } = shockInfo(g, side);
+  const rules = l && D ? [...new Set([...(l.det ? detRules(l.army, listDets(l)).map(a => a.name) : []), ...armyRules(l.army).filter(a => !/army faction is|assigned agents/i.test(a.name + " " + plain(a.description).slice(0, 120))).map(a => a.name)])].slice(0, 4) : [];
   const ps = (g.ps || [])[me ? 0 : 1] || {}, tactical = ps.mode === "tactical";
   const who = me ? "your" : "their";
   const L = {
     0: ["Both players gained 1 CP (the app added it)",
-        `Battle-shock tests for ${who} units that are below half-strength${e11 ? " or already battle-shocked" : ""}: roll 2D6, pass on their Leadership or more` + (half.length ? ` <span class="muted">(${half.map(esc).join(", ")})</span>` : ""),
+        `Battle-shock tests for ${who} units that are below half-strength${e11 ? " or already battle-shocked" : ""}: roll 2D6, pass on their Leadership or more` + (half.length || shocked.length ? ` <span class="muted">(${[...new Set([...half, ...shocked])].map(esc).join(", ")})</span>` : ` <span class="muted">(mark units ⚡ or ½ on their datasheets)</span>`),
+        shocked.length ? `Units that pass stop being battle-shocked: untick ⚡ on ${shocked.map(esc).join(", ")}` : "",
+        rules.length ? `Army and detachment rules: anything to choose or check now? <span class="muted">(${rules.map(esc).join(" · ")})</span>` : "",
         "Command phase abilities and Stratagems (listed below)",
         tactical ? "Tactical secondaries: draw back up to 2 cards" : "",
         "Primary mission: does anything score in the Command phase?"],
@@ -3451,13 +3556,32 @@ function missionSheetHtml(g){
     ${dep ? `<details class="dsub"><summary>Deployment map · ${esc(dep.name)}</summary><figure class="map" style="margin-top:8px"><img src="${dep.img}" alt="${esc(dep.name)} deployment map"></figure></details>` : ""}</div>`;
 }
 const usedKey = g => `${g.round}-${g.turn}-${g.phase}`;
+/* ---- scoreboard: primary and secondary caps, Battle Ready +10 ---- */
+const VPCAP = () => is11() ? { pri: 45, sec: 45 } : { pri: 50, sec: 40 };
+const sumArr = a => (a || []).reduce((x, y) => x + num(y), 0);
+function gTot(g, p){ const c = VPCAP(); return Math.min(c.pri, sumArr(g.vp[p])) + Math.min(c.sec, sumArr(g.sec[p])) + (g.br && g.br[p] ? 10 : 0); }
+function refreshScore(g){ const c = VPCAP(); [0, 1].forEach(p => { const set = (id, v) => { const el = $("#" + id + p); if (el) el.textContent = v; };
+  set("tot", gTot(g, p)); set("sbtot", gTot(g, p)); set("sbpri", `${sumArr(g.vp[p])}/${c.pri}`); set("sbsec", `${sumArr(g.sec[p])}/${c.sec}`); }); }
+function scoreboardHtml(g){ const c = VPCAP();
+  return `<div class="card scoreb">${gOrder(g).map(p => { const pri = sumArr(g.vp[p]), sec = sumArr(g.sec[p]), br = !!(g.br && g.br[p]);
+    return `<div class="sb ${p === 0 ? "pl-me" : "pl-opp"}"><div class="sb-n ${p === 0 ? "pl-me-t" : "pl-opp-t"}">${esc(g.names[p])}</div><div class="sb-t num" id="sbtot${p}">${gTot(g, p)}</div>
+      <div class="sb-r"><span>Primary</span><b class="num${pri > c.pri ? " over" : ""}" id="sbpri${p}">${pri}/${c.pri}</b></div><div class="sb-r"><span>Secondary</span><b class="num${sec > c.sec ? " over" : ""}" id="sbsec${p}">${sec}/${c.sec}</b></div>
+      <button class="btn small sb-br${br ? " on" : ""}" data-act="gbr" data-p="${p}" aria-pressed="${br}">🎨 Battle Ready ${br ? "+10 ✓" : "+10"}</button></div>`; }).join("")}
+    <div class="small muted sb-note">Primary counts up to ${c.pri} VP and secondary up to ${c.sec}. Battle Ready (fully painted army) adds 10.</div></div>`; }
+/* ---- event log: every CP and VP change, with undo for the latest ---- */
+function snapG(g){ return JSON.stringify({ cp: g.cp, vp: g.vp, sec: g.sec, br: g.br || [false, false], used: g.used || {} }); }
+function logEv(g, txt, snap){ g.log ||= []; g.log.unshift({ r: g.round, who: g.turn, ph: g.phase, txt, snap }); if (g.log.length > 80) g.log.length = 80; if (g.log.length > 5) g.log.slice(5).forEach(e => delete e.snap); }
+function logHtml(g){ const L = g.log || [];
+  return `<details class="card foldcard evlog"${keepOpen("g-log")}><summary><h3>📜 Event log</h3><span class="muted small">${L.length ? L.length + " · latest: " + esc(L[0].txt) : "CP and VP changes show here"}</span></summary><div class="stack" style="margin-top:8px;gap:4px">
+    ${L.length && L[0].snap ? `<button class="btn small" data-act="gundo">↶ Undo: ${esc(L[0].txt)}</button>` : ""}
+    ${L.map(e => `<div class="evrow"><span class="pill num">R${e.r}</span><span class="grow">${esc(e.txt)}</span><span class="small muted">${e.who === "me" ? "your" : "their"} ${["Cmd","Move","Shoot","Charge","Fight"][e.ph] || ""}</span></div>`).join("") || `<div class="small muted">Nothing yet.</div>`}</div></details>`; }
 function oppStratsHtml(g){
   const o = g.opp; if (!o || !D) return "";
   const ph = PHASES[g.phase], theirs = g.turn === "opp";
   const okTurn = s => { const t = lc(s.turn); return !t || t.startsWith("either") || (theirs ? t.startsWith("your") : t.startsWith("opponent")); };
   const okPhase = s => { const p = lc(s.phase); return !p || p.includes("any phase") || p.includes(lc(ph)); };
   const list = [...(o.det ? detStrats(o.army, listDets(o)) : []), ...coreStrats()].filter(s => okTurn(s) && okPhase(s));
-  return `<details class="fold pl-opp oppstrats"${keepOpen("g-ostrats")}><summary class="sec-h">Opponent can use now · ${list.length}</summary>
+  return `<details class="fold pl-opp oppstrats"${keepOpen("g-ostrats")}><summary class="sec-h">${esc(g.names[1])} · ${theirs ? "their Stratagems now" : "reactions they could use"} · ${list.length}</summary>
     <div class="cpnote">${esc(g.names[1])} has <b>${num(g.cp[1])} CP</b>.${o.det ? "" : " Their list has no detachment, so only core stratagems show."}</div>
     ${list.length ? list.map(s => stratRow(s, num(g.cp[1]), 1)).join("") : `<div class="small muted">Nothing they can use in this phase.</div>`}</details>`;
 }
@@ -3551,6 +3675,8 @@ function setupHtml(g){
     ${S.history.length ? `<details class="card"><summary><b>Past games</b> <span class="muted small">${S.history.length}</span></summary><div class="stack" style="margin-top:8px">${S.history.map(h => `<div class="hrow"><span class="pill ${h.result === "w" ? "ok" : h.result === "l" ? "err" : ""}">${h.result === "w" ? "Win" : h.result === "l" ? "Loss" : "Draw"}</span><div class="grow"><b>${esc(h.listName)}</b> <span class="num">${h.score[0]}–${h.score[1]}</span><div class="small muted">vs ${esc(h.opp)} · ${new Date(h.date).toLocaleDateString("en-NZ")}</div></div><button class="btn small" data-act="hcopy" data-id="${h.id}">Copy report</button></div>`).join("")}</div></details>` : ""}</div>`;
 }
 function viewGame(){ return gameWrap(viewGame0()); }
+/* Landscape tablets: three columns in a game (tracker · datasheets · score and mission). */
+const wide3 = () => wide() && window.innerWidth >= 1300;
 /* Tablets: battle tools on the left, both armies' datasheets on the right. */
 function gameWrap(h){ const a = h.indexOf("<!--DS-->"), b = h.indexOf("<!--/DS-->"); if (a < 0 || b < 0) return h;
   const open = h.indexOf('<div class="stack gamev">'); if (open < 0) return h;
@@ -3560,7 +3686,7 @@ function viewGame0(){
   const g = fixGame(S.game ||= blankGame());
   if (!g.role && (!g.listId || (!g.opp && !g.oppSkip))) return setupHtml(g);
   const slide = S.slideIn; S.slideIn = false;
-  const tot = p => g.vp[p].reduce((a,b)=>a+num(b),0) + g.sec[p].reduce((a,b)=>a+num(b),0);
+  const tot = p => gTot(g, p);
   const cell = (arr, p, r) => `<input class="${p === 0 ? "pl-me-in" : "pl-opp-in"}" type="number" inputmode="numeric" min="0" aria-label="${esc(g.names[p])} round ${r+1}" data-in="g" data-k="${arr}" data-p="${p}" data-r="${r}" value="${g[arr][p][r]||""}" placeholder="0">`;
   let setup, rest = "";
   if (M) {
@@ -3612,13 +3738,13 @@ function viewGame0(){
         <div class="sec-h" style="margin-top:8px">Command points</div>
         <div class="stepper"><button data-act="gcp" data-p="${p}" data-d="-1" aria-label="Spend CP">−</button><span class="big num">${g.cp[p]}</span><button data-act="gcp" data-p="${p}" data-d="1" aria-label="Gain CP">+</button></div></div>`).join("")}
     </div>`;
-  const vpH = `    <details class="card foldcard"${keepOpen("g-vp")}><summary><h3>Victory points</h3><span class="muted small num">${gOrder(g).map(p => esc(g.names[p]) + " " + tot(p)).join(" · ")}</span></summary><div style="margin-top:10px">
+  const vpH = `${g.role ? scoreboardHtml(g) : ""}    <details class="card foldcard"${keepOpen("g-vp")}><summary><h3>Scores by round</h3><span class="muted small num">${gOrder(g).map(p => esc(g.names[p]) + " " + tot(p)).join(" · ")}</span></summary><div style="margin-top:10px">
       <div class="tracker">
         <span></span>${gOrder(g).map(p => `<span class="hd ${p === 0 ? "pl-me-t" : "pl-opp-t"}" data-pn="${p}">${esc(g.names[p])}${g.role ? `<small class="rolelab">${roleOf2(g, p)}</small>` : ""}</span>`).join("")}
         ${[0,1,2,3,4].map(r => `<span class="hd" style="text-align:left">R${r+1} primary</span>${gOrder(g).map(p => cell("vp",p,r)).join("")}<span class="hd" style="text-align:left">R${r+1} secondary</span>${gOrder(g).map(p => cell("sec",p,r)).join("")}`).join("")}
-        <span class="hd tot-l" style="text-align:left">Total VP</span>${gOrder(g).map(p => `<span class="big num vptot ${p === 0 ? "pl-me-t" : "pl-opp-t"}" id="tot${p}">${tot(p)}</span>`).join("")}
+        ${(g.br || []).some(Boolean) ? `<span class="hd" style="text-align:left">Battle Ready</span>${gOrder(g).map(p => `<span class="num">${g.br[p] ? "+10" : "–"}</span>`).join("")}` : ""}<span class="hd tot-l" style="text-align:left">Total VP</span>${gOrder(g).map(p => `<span class="big num vptot ${p === 0 ? "pl-me-t" : "pl-opp-t"}" id="tot${p}">${tot(p)}</span>`).join("")}
       </div>
-    </div></details>`;
+    </div></details>${g.role ? logHtml(g) : ""}`;
   const restH = `    <label class="f" for="gn">Game notes<textarea id="gn" data-in="gm" data-k="notes" placeholder="Things to remember">${esc(g.notes)}</textarea></label>
     <button class="btn primary" data-act="gfinish">${S.confirmFinish ? "Tap again to save this game to your history" : "Finish game and save result"}</button>
     ${S.history.length ? `<details class="card"><summary><b>Past games</b> <span class="muted small">${S.history.length}</span></summary><div class="stack" style="margin-top:8px">${S.history.map(h => `<div class="hrow"><span class="pill ${h.result === "w" ? "ok" : h.result === "l" ? "err" : ""}">${h.result === "w" ? "Win" : h.result === "l" ? "Loss" : "Draw"}</span><div class="grow"><b>${esc(h.listName)}</b> <span class="num">${h.score[0]}–${h.score[1]}</span><div class="small muted">vs ${esc(h.opp)}${h.mission ? " · " + esc(h.mission) : ""} · ${new Date(h.date).toLocaleDateString("en-NZ")}</div></div><button class="btn small" data-act="hcopy" data-id="${h.id}">Copy report</button><button class="iconbtn" data-act="hdel" data-id="${h.id}" aria-label="Delete this game">${SVG.trash}</button></div>`).join("")}
@@ -3626,6 +3752,7 @@ function viewGame0(){
     <button class="btn danger" data-act="gnew">${S.confirmGame ? "Tap again to clear the tracker" : "New game"}</button>`;
   const turnH = `    ${g.role ? `<div class="turnbar ${g.turn === "me" ? "pl-me" : "pl-opp"}" role="region" aria-label="Current turn"><div class="tb-txt"><b>${turnName(g.turn === "me" ? g.names[0] : g.names[1])}</b><span>Round ${g.round}${S.settings.turnMode ? "" : ` · ${PHASES[g.phase]} phase`}${!S.settings.turnMode && chkLeft(g) ? ` · ${chkLeft(g)} to do` : ""}</span></div><button class="tb-next" data-act="gnext"${S.settings.turnMode ? ` data-end="1"` : ""}>${S.settings.turnMode || g.phase === PHASES.length - 1 ? "End turn →" : "Next →"}</button></div><div class="tb-space"></div>` : ""}`;
   /* Tablet: score and mission stay on the right, everything else scrolls on the left. */
+  if (wide3() && g.role) return `<div class="gamegrid g3"><div class="stack gamev gleft">${battleHtml(g, "")}${restH}</div><div class="stack gamev gmid">${D ? gameDsHtml(g) : ""}</div><div class="stack gamev gright">${roundH}${playersH}${vpH}${setup}</div></div>${turnH}`;
   if (wide()) return `<div class="gamegrid"><div class="stack gamev gleft">${battleHtml(g, "")}${D ? gameDsHtml(g) : ""}${restH}</div><div class="stack gamev gright">${roundH}${playersH}${vpH}${setup}</div></div>${turnH}`;
   return `<div class="stack gamev">
     ${roundH}
@@ -3759,7 +3886,7 @@ function viewData(){
       ${!window.claude && /^https?:$/.test(location.protocol) ? `<button class="btn" data-act="sitedata">Reload data from the site</button>` : ""}
       ${!window.claude ? `<p class="small muted" style="margin:0"><b>Save everything</b> puts your rules data, missions, lists and icons in one file. Load it on a new device to set it up in one go.</p>` : ""}</div>
     <div class="card stack" style="gap:8px"><h3>At the table</h3>
-      <label class="check"><input type="checkbox" data-ch="turnmode"${S.settings.turnMode ? " checked" : ""}><span>Go turn by turn in Game mode <span class="muted small">(one End turn button instead of stepping through each phase)</span></span></label>
+      <label class="check"><input type="checkbox" data-ch="turnmode"${S.settings.turnMode ? " checked" : ""}><span>Go turn by turn in Game mode <span class="muted small">(one End turn button instead of stepping through each phase)</span></span></label><button class="btn small" data-act="tipsreset" style="align-self:flex-start">💡 Show page tips again</button>
       <label class="check"><input type="checkbox" data-ch="keepawake"${S.settings.keepAwake !== false ? " checked" : ""}><span>Keep the screen awake on the Game tab</span></label>
       <div id="offl"><span class="small muted">Checking offline…</span></div></div>
     <div class="card stack" style="gap:8px"><label class="check"><input type="checkbox" data-ch="legends"${S.settings.legends?" checked":""}><span>Show Legends datasheets</span></label>
@@ -3787,15 +3914,19 @@ function closeSheet(kind){ const el = $(`#sheets [data-kind="${kind}"]`); if (el
 function openPicker(){
   const l = curList(); if (!l) return;
   S.pickQ = S.pickQ || "";
-  const el = openSheet("pick", "Add unit", `<input type="search" id="pq" data-in="pickq" placeholder="Search units" value="${esc(S.pickQ)}" aria-label="Search units"><div id="pres"></div>`);
+  const el = openSheet("pick", "Add unit", `<input type="search" id="pq" data-in="pickq" placeholder="Search units" value="${esc(S.pickQ)}" aria-label="Search units">
+    <div class="row pickbar"><button class="btn small" id="pfits" data-act="pickfits" aria-pressed="${!!S.pickFits}">✓ Only what fits</button><span class="small muted grow" id="pleft"></span></div><div id="pres"></div>`);
   renderPickResults();
 }
 function renderPickResults(){
   const l = curList(); const box = $("#pres"); if (!box || !l) return;
-  const q = (S.pickQ||"").toLowerCase().trim();
-  const ids = Object.keys(D.ds).filter(id => eligible(id, l.army) && (!q || D.ds[id].name.toLowerCase().includes(q)));
+  const q = (S.pickQ||"").toLowerCase().trim(), left = l.points - validate(l).total;
+  const fits = id => { const c = costRows(id); return !c.length || Math.min(...c.map(x => x.cost)) <= left; };
+  const full = id => l.units.filter(u => u.ds === id).length >= maxOf(id);
+  const ids = Object.keys(D.ds).filter(id => eligible(id, l.army) && (!q || D.ds[id].name.toLowerCase().includes(q)) && (!S.pickFits || (fits(id) && !full(id))));
+  const pl = $("#pleft"); if (pl) pl.textContent = left >= 0 ? `${left} pts left` : `${-left} pts over`;
   const g = {}; ids.forEach(id => (g[roleOf(id)] ||= []).push(id));
-  box.innerHTML = ROLE_ORDER.filter(r => g[r]).map(r => `<div class="group-h" style="margin:14px 0 2px"><span>${r}</span></div>` + dsRows(g[r].sort((a,b) => D.ds[a].name.localeCompare(D.ds[b].name)), true)).join("") || `<div class="muted" style="padding:12px 0">No units match.</div>`;
+  box.innerHTML = ROLE_ORDER.filter(r => g[r]).map(r => `<div class="group-h" style="margin:14px 0 2px"><span>${r}</span></div>` + dsRows(g[r].sort((a,b) => D.ds[a].name.localeCompare(D.ds[b].name)), true)).join("") || `<div class="muted" style="padding:12px 0">${S.pickFits ? "Nothing else fits in the points you have left." : "No units match."}</div>`;
 }
 
 /* ============ import ============ */
@@ -4037,12 +4168,15 @@ document.addEventListener("click", e => {
       const keys = Object.keys(g.chk); if (keys.length > 60) keys.slice(0, keys.length - 60).forEach(x => delete g.chk[x]);
       saveGame(); render(); break; }
     case "suse": { const g = fixGame(S.game ||= blankGame()), p = +t.dataset.p, cp = num(t.dataset.cp), k = usedKey(g); g.used ||= {}; const a = g.used[k] ||= [];
-      const i = a.findIndex(x => x.id === t.dataset.id && x.p === p);
-      if (i >= 0) { a.splice(i, 1); g.cp[p] += cp; toast(`Gave back ${cp} CP`); }
-      else { if (g.cp[p] < cp) { toast(`${g.names[p]} only has ${g.cp[p]} CP`); break; } a.push({ id: t.dataset.id, p }); g.cp[p] -= cp; toast(`${g.names[p]} spent ${cp} CP · ${g.cp[p]} left`); }
+      const i = a.findIndex(x => x.id === t.dataset.id && x.p === p), sn = snapG(g), sname = t.dataset.n || "a Stratagem";
+      if (i >= 0) { a.splice(i, 1); g.cp[p] += cp; toast(`Gave back ${cp} CP`); logEv(g, `${g.names[p]}: took back ${sname} (+${cp} CP)`, sn); }
+      else { if (g.cp[p] < cp) { toast(`${g.names[p]} only has ${g.cp[p]} CP`); break; } a.push({ id: t.dataset.id, p }); g.cp[p] -= cp; toast(`${g.names[p]} spent ${cp} CP · ${g.cp[p]} left`); logEv(g, `${g.names[p]}: used ${sname} (−${cp} CP)`, sn); }
       const keys = Object.keys(g.used); if (keys.length > 60) keys.slice(0, keys.length - 60).forEach(x => delete g.used[x]);
       saveGame(); render(); break; }
     case "gmissdone": S.gMissEdit = false; render(); break;
+    case "tipseen": S.settings.tipsSeen = Object.assign(S.settings.tipsSeen || {}, { [t.dataset.v]: true }); LS.set("settings", S.settings); t.closest(".tipcard")?.remove(); break;
+    case "tipsreset": S.settings.tipsSeen = {}; LS.set("settings", S.settings); toast("Page tips will show again"); break;
+    case "pickfits": S.pickFits = !S.pickFits; LS.set("pickFits", S.pickFits); t.setAttribute("aria-pressed", S.pickFits); if ($("#pres")) renderPickResults(); else render(); break;
     case "calcroll": { const c2 = S.rollCtx; if (!c2) break; const x = rollAttack(c2.w, c2.firing, c2.tg, c2.o); S.lastRoll = { key: c2.key, x }; const el = $("#rollres"); if (el) el.innerHTML = rollHtml(x); try { navigator.vibrate && navigator.vibrate(15); } catch {} break; }
     case "ptsdismiss": S.ptsChanges = null; LS.set("ptsChanges", null); render(); break;
     case "wgcauto": { const u2 = l && l.units.find(x => x.uid === t.dataset.u); if (u2 && u2.wgc) { delete u2.wgc[t.dataset.k]; saveList(l); render(); } break; }
@@ -4082,12 +4216,12 @@ document.addEventListener("click", e => {
     case "bannerreset": { const a = t.dataset.army; delete S.banners[a]; delete sceneCache[a]; IDB.set("banners", JSON.stringify(S.banners)); if (Cloud.ready) Cloud.del(bannerDoc(a)).catch(()=>{}); render(); break; }
     case "iconreset": { const a = t.dataset.army; delete S.icons[a]; LS.set("icons", S.icons); if (Cloud.ready) Cloud.del(iconDoc(a)).catch(()=>{}); render(); break; }
     case "ground": { const g = S.game; g.round = Math.max(1, Math.min(5, g.round + num(t.dataset.d))); saveGame(); render(); break; }
-    case "gcp": { const g = S.game, p = +t.dataset.p; g.cp[p] = Math.max(0, g.cp[p] + num(t.dataset.d)); saveGame(); render(); break; }
+    case "gcp": { const g = S.game, p = +t.dataset.p, sn = snapG(g), was = g.cp[p]; g.cp[p] = Math.max(0, g.cp[p] + num(t.dataset.d)); if (g.cp[p] !== was) logEv(g, `${g.names[p]}: ${g.cp[p] > was ? "gained" : "spent"} 1 CP (${g.cp[p]} left)`, sn); saveGame(); render(); break; }
     case "gsize": case "grandom": case "gmode": case "gsec": gameAction(t); break;
     case "scorevp": {
       const g = fixGame(S.game ||= blankGame()), p = +t.dataset.p, n = t.dataset.n;
       const v = t.dataset.v === "other" ? (parseInt(($("#scoreother")||{}).value) || 0) : +t.dataset.v;
-      const r = Math.max(0, Math.min(4, g.round - 1)); g.sec[p][r] = num(g.sec[p][r]) + v;
+      const r = Math.max(0, Math.min(4, g.round - 1)), sn = snapG(g); g.sec[p][r] = num(g.sec[p][r]) + v; logEv(g, `${g.names[p]}: +${v} VP from ${n}`, sn);
       if (t.dataset.a === "1") { const ps = g.ps[p]; ps.active = ps.active.filter(x => x !== n); ps.done.push(n); }
       saveGame(); closeSheet("score"); render(); toast(`${g.names[p]}: +${v} VP from ${n} (round ${r+1})`); break;
     }
@@ -4095,8 +4229,7 @@ document.addEventListener("click", e => {
       if (!S.confirmFinish) { S.confirmFinish = true; render(); break; }
       S.confirmFinish = false;
       const g = fixGame(S.game ||= blankGame()), l2 = S.lists.find(x => x.id === g.listId);
-      const tot = p => g.vp[p].reduce((a,b)=>a+num(b),0) + g.sec[p].reduce((a,b)=>a+num(b),0);
-      const sc = [tot(0), tot(1)];
+      const sc = [gTot(g, 0), gTot(g, 1)];
       S.history.unshift({ id:uid(), date:Date.now(), listId: g.listId || "", listName: l2 ? l2.name : g.names[0], army: l2 ? l2.army : "", opp: g.opp ? `${g.opp.name} (${armyName(g.opp.army, g.opp)})` : g.names[1], mission: [g.pri, g.dep].filter(Boolean).join(" · ") || g.primary || "", score: sc, result: sc[0] > sc[1] ? "w" : sc[0] < sc[1] ? "l" : "d",
         detail: { role: g.role || "", names: g.names.slice(), vp: JSON.parse(JSON.stringify(g.vp)), sec: JSON.parse(JSON.stringify(g.sec)), twist: g.twist || "", size: g.size || "", notes: g.notes || "",
           secs: g.ps.map(ps => ({ mode: ps.mode, achieved: ps.done.slice(), discarded: ps.gone.slice(), active: ps.active.slice(), fixed: ps.fixed.filter(Boolean) })),
@@ -4122,16 +4255,30 @@ document.addEventListener("click", e => {
       saveGame(); render(); break;
     }
     case "calcopen": { S.calc = Object.assign(S.calc || {}, { side: t.dataset.side, wPick:false, weapon:null }); const g = S.game || {}; const tg = t.dataset.side === "me" ? g.tgt : g.tgtOpp; if (tg) S.calc.target = tg; openCalc(); break; }
+    case "calcstack": { const c = S.calc, x = S.rollCtx; if (!c || !x) break; c.stack ||= []; if (c.stack.length >= 10) { toast("Up to 10 attacks can be combined"); break; }
+      const pts = c.stack.some(y => y.tgt === c.target && y.unit === c.unit) ? 0 : x.pts;
+      c.stack.push({ w: x.w, firing: x.firing, o: x.o, label: x.label, pts, unit: c.unit, tgt: c.target }); toast("Added. Pick another unit or weapon to add to it"); openCalc(); break; }
+    case "calcunstack": { const c = S.calc; if (c && c.stack) c.stack.splice(+t.dataset.i, 1); openCalc(); break; }
+    case "calcclear": { if (S.calc) S.calc.stack = []; openCalc(); break; }
+    case "calcswap": { const c = S.calc; if (!c) break; const u = c.unit, tg = c.target; Object.assign(c, { side: (c.side || "me") === "me" ? "opp" : "me", unit: tg, target: u, weapon: null, wPick: false, firing: null, firingFor: null }); S.lastRoll = null; openCalc(); break; }
     case "calcside": { S.calc = Object.assign(S.calc || {}, { side: t.dataset.v, unit:null, weapon:null, target:null, firing:null, firingFor:null, wPick:false }); openCalc(); break; }
     case "grole": { const g = fixGame(S.game ||= blankGame()); g.role = t.dataset.v;
-      if (g.role) { if (g.round === 1 && g.phase === 0) { g.turn = g.role === "att" ? "me" : "opp"; g.firstTurn = g.turn;
-        /* the game starts in the first Command phase, where both players gain 1CP (only once) */
-        if (!g.startCP) { g.cp = g.cp.map(c => num(c) + 1); g.startCP = true; toast("Command phase: both players gain 1CP"); } } }
+      if (!g.role && g.round === 1 && g.phase === 0) g.firstTurn = "";
       saveGame(); render(); break; }
+    case "gfroll": { const g = fixGame(S.game ||= blankGame()); let a, b; do { a = 1 + Math.floor(Math.random() * 6); b = 1 + Math.floor(Math.random() * 6); } while (a === b);
+      g.froll = [a, b]; saveGame(); render(); toast(a > b ? `You rolled ${a}, ${g.names[1]} rolled ${b}: you win the roll-off` : `You rolled ${a}, ${g.names[1]} rolled ${b}: ${g.names[1]} wins the roll-off`); try { navigator.vibrate && navigator.vibrate(15); } catch {} break; }
+    case "gfirst": { const g = fixGame(S.game ||= blankGame()); g.firstTurn = t.dataset.v; g.turn = t.dataset.v; g.phase = 0; g.round = 1;
+      /* the game starts in the first Command phase, where both players gain 1CP (only once) */
+      if (!g.startCP) { const sn = snapG(g); g.cp = g.cp.map(c => num(c) + 1); g.startCP = true; logEv(g, "Command phase: both players gained 1 CP", sn); toast("Command phase: both players gain 1CP"); }
+      saveGame(); render(); window.scrollTo(0, 0); break; }
+    case "gmark": { const g = fixGame(S.game ||= blankGame()); g.marks ||= {}; const k = t.dataset.k, f = t.dataset.f, m = g.marks[k] ||= {}; m[f] = !m[f]; if (!m.shock && !m.half) delete g.marks[k]; saveGame(); render(); break; }
+    case "gbr": { const g = fixGame(S.game ||= blankGame()), p = +t.dataset.p, sn = snapG(g); g.br ||= [false, false]; g.br[p] = !g.br[p]; logEv(g, `${g.names[p]}: Battle Ready ${g.br[p] ? "+10 VP" : "removed"}`, sn); saveGame(); render(); break; }
+    case "gundo": { const g = fixGame(S.game ||= blankGame()), e = (g.log || [])[0]; if (!e || !e.snap) break; Object.assign(g, JSON.parse(e.snap)); g.log.shift(); saveGame(); render(); toast(`Undone: ${e.txt}`); break; }
     case "gturn": { const g = fixGame(S.game ||= blankGame()); g.turn = t.dataset.v; saveGame(); render(); break; }
     case "gphase": { const g = fixGame(S.game ||= blankGame()); g.phase = +t.dataset.v; saveGame(); render(); break; }
     case "gnext": {
       const g = fixGame(S.game ||= blankGame());
+      if (needFirst(g)) { toast("Choose who takes the first turn first"); break; }
       const endNow = S.settings.turnMode ? true : g.phase >= PHASES.length - 1;
       if (endNow && !t.dataset.go) { openSheet("turnend", `End of ${g.names[g.turn === "me" ? 0 : 1]}'s turn`, endTurnHtml(g)); break; }
       if (t.dataset.go) closeSheet("turnend");
@@ -4141,7 +4288,7 @@ document.addEventListener("click", e => {
         if (!g.firstTurn) g.firstTurn = g.turn;
         if (g.turn !== g.firstTurn) g.round = Math.min(5, g.round + 1);
         g.turn = g.turn === "me" ? "opp" : "me";
-        g.cp = g.cp.map(c => c + 1); toast("Command phase: both players gain 1CP");
+        const sn = snapG(g); g.cp = g.cp.map(c => c + 1); logEv(g, "Command phase: both players gained 1 CP", sn); toast("Command phase: both players gain 1CP");
       }
       saveGame(); render(); if (!t.closest(".turnbar")) window.scrollTo(0, 0); break;
     }
@@ -4166,9 +4313,9 @@ document.addEventListener("input", e => {
   else if (k === "coreq") { S.coreQ = t.value; ["#coreres", "#gcoreres"].forEach(id => { const el = $(id); if (el) el.innerHTML = coreRefHtml(t.value); }); }
   else if (k === "armyq") { S.armyQ = t.value; const el = $("#armyres"); if (el && l) el.innerHTML = armyResHtml(l); }
   else if (k === "siteurl") { S.settings.siteUrl = t.value.trim(); LS.set("settings", S.settings); clearTimeout(S.qrT); S.qrT = setTimeout(renderShareQR, 600); }
-  else if (k === "addq") { S.addQ = t.value; const r = searchIds(curList().army, t.value, S.addOpen); $("#addres").innerHTML = dsRows(r.ids, true, r.hints); }
+  else if (k === "addq") { S.addQ = t.value; const r = searchIds(curList().army, t.value, S.addOpen); $("#addres").innerHTML = dsRows(fitsFilter(curList(), r.ids), true, r.hints); }
   else if (k === "rulesq") { S.rulesQ = t.value; const r = searchIds(l ? l.army : S.rulesArmy, t.value); $("#rqres").innerHTML = dsRows(r.ids, false, r.hints); }
-  else if (k === "g") { const g = S.game; g[t.dataset.k][+t.dataset.p][+t.dataset.r] = num(t.value); saveGame(); [0,1].forEach(p => { const el = $("#tot"+p); if (el) el.textContent = g.vp[p].reduce((a,b)=>a+num(b),0) + g.sec[p].reduce((a,b)=>a+num(b),0); }); }
+  else if (k === "g") { const g = S.game; if (!S._vpSnap) S._vpSnap = snapG(g); g[t.dataset.k][+t.dataset.p][+t.dataset.r] = num(t.value); saveGame(); refreshScore(g); }
   else if (k === "gm") { S.game[t.dataset.k] = t.value; saveGame(); }
   else if (k === "gmyname" || k === "goppname" || k === "gname") {
     const g = S.game; if (!g) return;
@@ -4177,6 +4324,9 @@ document.addEventListener("input", e => {
   }
 });
 document.addEventListener("change", e => {
+  if (e.target.dataset && e.target.dataset.in === "g" && S.game && S._vpSnap) { const t = e.target, g = S.game, p = +t.dataset.p, r = +t.dataset.r;
+    logEv(g, `${g.names[p]}: round ${r + 1} ${t.dataset.k === "vp" ? "primary" : "secondary"} set to ${num(t.value)} VP`, S._vpSnap); S._vpSnap = null; saveGame();
+    const lg = document.querySelector(".evlog"); if (lg) { const w = document.createElement("div"); w.innerHTML = logHtml(g); lg.replaceWith(w.firstElementChild); } }
   const t = e.target, k = t.dataset.ch; if (!k) return; const l = curList();
   const u = l && t.dataset.u ? l.units.find(x => x.uid === t.dataset.u) : null;
   if (k === "lsize") l.points = +t.value;
