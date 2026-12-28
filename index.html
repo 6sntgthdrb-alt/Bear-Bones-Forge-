@@ -1013,6 +1013,9 @@ summary .mstat{flex-basis:100%;order:5}
   .gamegrid.g3 .gmid{position:sticky;top:calc(var(--toph,90px) + 12px);max-height:calc(100dvh - var(--toph,90px) - 24px);overflow-y:auto;overscroll-behavior:contain;padding-bottom:70px}
   body.wide3 .turnbar{right:calc(max(24px, (100vw - 92px - 1800px) / 2 + 24px) + 396px)!important}
 }
+.cpuse{flex:none;border:1px solid var(--pl,var(--accent));background:var(--pl,var(--accent));color:#fff;border-radius:8px;padding:5px 9px;font:inherit;font-size:12.5px;font-weight:700;white-space:nowrap;cursor:pointer;min-height:32px}
+.cpuse.used{background:transparent;color:var(--pl,var(--accent))}
+.srow.nocp .cpuse:not(.used){opacity:.5}
 </style>
 </head>
 <body data-army="">
@@ -2691,7 +2694,8 @@ const phaseTag = p => { const x = String(p||"").replace(/ phase$/i, "").replace(
 function stratRow(s, cpLeft, useP){
   const nm = s.name.toLowerCase().replace(/\b\w+/g, (w, i) => i > 0 && /^(of|the|and|for|in|on|to|a|an)$/.test(w) ? w : w.charAt(0).toUpperCase() + w.slice(1));
   const nocp = arguments.length === 2 && typeof cpLeft === "number" && num(s.cp_cost) > cpLeft;
-  return `<details class="srow t-${lc(s.turn).startsWith("your") ? "you" : lc(s.turn).startsWith("opponent") ? "opp" : "either"}${nocp ? " nocp" : ""}"><summary><span class="sname">${esc(nm)}</span><span class="cpbox">${esc(s.cp_cost)} CP</span>${starBtn("strat:" + s.id, nm)}<span class="tags">${turnTag(s.turn)}${phaseTag(s.phase)}</span></summary>
+  return `<details class="srow t-${lc(s.turn).startsWith("your") ? "you" : lc(s.turn).startsWith("opponent") ? "opp" : "either"}${nocp ? " nocp" : ""}"><summary><span class="sname">${esc(nm)}</span>${useP !== undefined && S.game ? (() => { const used = ((S.game.used || {})[usedKey(S.game)] || []).some(x => x.id === s.id && x.p === useP);
+      return `<button class="cpuse${used ? " used" : ""}" data-act="suse" data-id="${esc(s.id)}" data-n="${esc(nm)}" data-p="${useP}" data-cp="${num(s.cp_cost)}" aria-label="${used ? "Undo " + esc(nm) : "Use " + esc(nm) + " for " + num(s.cp_cost) + " CP"}">${used ? "✓ Used" : `Use −${num(s.cp_cost)} CP`}</button>`; })() : `<span class="cpbox">${esc(s.cp_cost)} CP</span>`}${starBtn("strat:" + s.id, nm)}<span class="tags">${turnTag(s.turn)}${phaseTag(s.phase)}</span></summary>
     ${useP !== undefined && S.game ? (() => { const used = ((S.game.used || {})[usedKey(S.game)] || []).some(x => x.id === s.id && x.p === useP); return `<div class="row" style="margin:6px 0"><button class="btn small${used ? "" : " primary"}" data-act="suse" data-id="${esc(s.id)}" data-n="${esc(nm)}" data-p="${useP}" data-cp="${num(s.cp_cost)}">${used ? `Undo (give back ${num(s.cp_cost)} CP)` : `Use · −${num(s.cp_cost)} CP`}</button>${used ? `<span class="pill ok">Used this phase</span>` : ""}</div>`; })() : ""}
     <div class="rich">${sanitize(s.description)}</div></details>`;
 }
@@ -4076,7 +4080,7 @@ function exportBackup(full){
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-act]"); if (!t) return;
   const act = t.dataset.act, l = curList();
-  if (t.tagName === "A") e.preventDefault();
+  if (t.tagName === "A" || (t.tagName === "BUTTON" && t.closest("summary"))) e.preventDefault();
   const U = () => l && l.units.find(u => u.uid === t.dataset.u);
   switch (act) {
     case "nav": if (S.scrubbed) break; goView(t.dataset.v); break;
