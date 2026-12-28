@@ -3466,8 +3466,7 @@ function keepOpen(k){ return ` data-keep="${k}"${S.keep[k] === false ? "" : " op
 /* Who takes the first turn is its own roll-off, separate from Attacker and Defender. */
 const needFirst = g => !!g.role && !g.firstTurn;
 function firstPickHtml(g){
-  return `<div class="rolepick"><div class="sec-h">Who takes the first turn?</div><div class="small muted">After both armies have deployed, roll off. The winner takes the first turn.${g.froll ? ` <b>Last roll: you ${g.froll[0]}, ${esc(g.names[1])} ${g.froll[1]}.</b>` : ""}</div>
-    <button class="btn" data-act="gfroll">🎲 Roll off for me</button>
+  return `<div class="rolepick"><div class="sec-h">Who takes the first turn?</div><div class="small muted">After both armies have deployed, roll off at the table. The winner takes the first turn.</div>
     <div class="row"><button class="btn rolebtn grow" data-act="gfirst" data-v="me"><b>I go first</b></button><button class="btn rolebtn grow" data-act="gfirst" data-v="opp"><b>${esc(g.names[1])} goes first</b></button></div>
     <button class="linkbtn" data-act="grole" data-v="">← Change Attacker / Defender</button></div>`;
 }
@@ -3563,15 +3562,14 @@ const usedKey = g => `${g.round}-${g.turn}-${g.phase}`;
 /* ---- scoreboard: primary and secondary caps, Battle Ready +10 ---- */
 const VPCAP = () => is11() ? { pri: 45, sec: 45 } : { pri: 50, sec: 40 };
 const sumArr = a => (a || []).reduce((x, y) => x + num(y), 0);
-function gTot(g, p){ const c = VPCAP(); return Math.min(c.pri, sumArr(g.vp[p])) + Math.min(c.sec, sumArr(g.sec[p])) + (g.br && g.br[p] ? 10 : 0); }
+function gTot(g, p){ const c = VPCAP(); return Math.min(c.pri, sumArr(g.vp[p])) + Math.min(c.sec, sumArr(g.sec[p])); }
 function refreshScore(g){ const c = VPCAP(); [0, 1].forEach(p => { const set = (id, v) => { const el = $("#" + id + p); if (el) el.textContent = v; };
   set("tot", gTot(g, p)); set("sbtot", gTot(g, p)); set("sbpri", `${sumArr(g.vp[p])}/${c.pri}`); set("sbsec", `${sumArr(g.sec[p])}/${c.sec}`); }); }
 function scoreboardHtml(g){ const c = VPCAP();
   return `<div class="card scoreb">${gOrder(g).map(p => { const pri = sumArr(g.vp[p]), sec = sumArr(g.sec[p]), br = !!(g.br && g.br[p]);
     return `<div class="sb ${p === 0 ? "pl-me" : "pl-opp"}"><div class="sb-n ${p === 0 ? "pl-me-t" : "pl-opp-t"}">${esc(g.names[p])}</div><div class="sb-t num" id="sbtot${p}">${gTot(g, p)}</div>
-      <div class="sb-r"><span>Primary</span><b class="num${pri > c.pri ? " over" : ""}" id="sbpri${p}">${pri}/${c.pri}</b></div><div class="sb-r"><span>Secondary</span><b class="num${sec > c.sec ? " over" : ""}" id="sbsec${p}">${sec}/${c.sec}</b></div>
-      <button class="btn small sb-br${br ? " on" : ""}" data-act="gbr" data-p="${p}" aria-pressed="${br}">🎨 Battle Ready ${br ? "+10 ✓" : "+10"}</button></div>`; }).join("")}
-    <div class="small muted sb-note">Primary counts up to ${c.pri} VP and secondary up to ${c.sec}. Battle Ready (fully painted army) adds 10.</div></div>`; }
+      <div class="sb-r"><span>Primary</span><b class="num${pri > c.pri ? " over" : ""}" id="sbpri${p}">${pri}/${c.pri}</b></div><div class="sb-r"><span>Secondary</span><b class="num${sec > c.sec ? " over" : ""}" id="sbsec${p}">${sec}/${c.sec}</b></div></div>`; }).join("")}
+    <div class="small muted sb-note">Primary counts up to ${c.pri} VP and secondary up to ${c.sec}.</div></div>`; }
 /* ---- event log: every CP and VP change, with undo for the latest ---- */
 function snapG(g){ return JSON.stringify({ cp: g.cp, vp: g.vp, sec: g.sec, br: g.br || [false, false], used: g.used || {} }); }
 function logEv(g, txt, snap){ g.log ||= []; g.log.unshift({ r: g.round, who: g.turn, ph: g.phase, txt, snap }); if (g.log.length > 80) g.log.length = 80; if (g.log.length > 5) g.log.slice(5).forEach(e => delete e.snap); }
@@ -3746,7 +3744,7 @@ function viewGame0(){
       <div class="tracker">
         <span></span>${gOrder(g).map(p => `<span class="hd ${p === 0 ? "pl-me-t" : "pl-opp-t"}" data-pn="${p}">${esc(g.names[p])}${g.role ? `<small class="rolelab">${roleOf2(g, p)}</small>` : ""}</span>`).join("")}
         ${[0,1,2,3,4].map(r => `<span class="hd" style="text-align:left">R${r+1} primary</span>${gOrder(g).map(p => cell("vp",p,r)).join("")}<span class="hd" style="text-align:left">R${r+1} secondary</span>${gOrder(g).map(p => cell("sec",p,r)).join("")}`).join("")}
-        ${(g.br || []).some(Boolean) ? `<span class="hd" style="text-align:left">Battle Ready</span>${gOrder(g).map(p => `<span class="num">${g.br[p] ? "+10" : "–"}</span>`).join("")}` : ""}<span class="hd tot-l" style="text-align:left">Total VP</span>${gOrder(g).map(p => `<span class="big num vptot ${p === 0 ? "pl-me-t" : "pl-opp-t"}" id="tot${p}">${tot(p)}</span>`).join("")}
+        <span class="hd tot-l" style="text-align:left">Total VP</span>${gOrder(g).map(p => `<span class="big num vptot ${p === 0 ? "pl-me-t" : "pl-opp-t"}" id="tot${p}">${tot(p)}</span>`).join("")}
       </div>
     </div></details>${g.role ? logHtml(g) : ""}`;
   const restH = `    <label class="f" for="gn">Game notes<textarea id="gn" data-in="gm" data-k="notes" placeholder="Things to remember">${esc(g.notes)}</textarea></label>
