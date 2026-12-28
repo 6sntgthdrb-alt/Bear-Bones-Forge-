@@ -2230,6 +2230,19 @@ const flair0 = () => S.settings.armyColours !== false;
 const FACTION_LABEL = { SM:"Space Marines", AC:"Adeptus Custodes", AS:"Adepta Sororitas", AM:"Astra Militarum", AdM:"Adeptus Mechanicus", GK:"Grey Knights", QI:"Imperial Knights", AoI:"Imperial Agents", TL:"Adeptus Titanicus",
   CSM:"Chaos Space Marines", DG:"Death Guard", TS:"Thousand Sons", WE:"World Eaters", EC:"Emperor's Children", CD:"Chaos Daemons", QT:"Chaos Knights", NEC:"Necrons", ORK:"Orks", TYR:"Tyranids", GC:"Genestealer Cults", AE:"Aeldari", DRU:"Drukhari", TAU:"T'au Empire", LoV:"Leagues of Votann" };
 function accentChoices(){ return Object.keys(ACCENT).map(k => ({ k, name: FACTION_LABEL[k] || k.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()), hex: ACCENT[k] })).sort((a, b) => a.name.localeCompare(b.name)); }
+/* Game colours: each player is shown in their own faction's colour (not blue vs red).
+   Colours are lifted so they read on dark panels; a mirror match gets a contrasting second colour. */
+function playerCol(hex){ const c = hex2hsv(hex); return hsv2hex(c.h, Math.min(Math.max(c.s, .35), .85), Math.max(c.v, .78)); }
+function syncPlayerColours(){ const g = S.game, st = document.documentElement.style;
+  const ml = g && S.lists.find(x => x.id === g.listId), o = g && g.opp;
+  if (!ml && !o) { st.removeProperty("--pl-me"); st.removeProperty("--pl-opp"); return; }
+  const me = ml ? playerCol(accentOf(ml.army)) : "#3f7fd9";
+  let op = o ? playerCol(accentOf(o.army)) : "#d6453b";
+  const a = hex2hsv(me), b = hex2hsv(op), dh = Math.min(Math.abs(a.h - b.h), 360 - Math.abs(a.h - b.h));
+  const grey = c => c.s < .25;
+  if ((grey(a) && grey(b)) || (!grey(a) && !grey(b) && dh < 35)) { const alt = o && (ACCENT2[chapterOf(o.army)] || ACCENT2[fidOf(o.army)]);
+    op = alt && hex2hsv(playerCol(alt)) && Math.min(Math.abs(hex2hsv(playerCol(alt)).h - a.h), 360 - Math.abs(hex2hsv(playerCol(alt)).h - a.h)) >= 35 ? playerCol(alt) : hsv2hex((a.h + 180) % 360, Math.max(a.s, .55), .85); }
+  st.setProperty("--pl-me", me); st.setProperty("--pl-opp", op); }
 function hsv2hex(h, s, v){ const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return "#" + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join(""); }
 function hex2hsv(hex){ const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
   let h = 0; if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; return { h, s: mx ? d / mx : 0, v: mx }; }
@@ -2447,6 +2460,7 @@ function render(){
   if (PAGE_TIPS[S.view] && !(S.settings.tipsSeen || {})[S.view] && !(S.view === "game" && !(S.game && S.game.role))) m.insertAdjacentHTML("afterbegin", `<div class="tipcard"><span style="font-size:20px">💡</span><div class="grow">${PAGE_TIPS[S.view]}</div><button class="btn small" data-act="tipseen" data-v="${S.view}">Got it</button></div>`);
   window.scrollTo(0, st); inner.forEach(([c, y]) => { const el = m.querySelector(c); if (el && y) el.scrollTop = y; });
   document.body.classList.toggle("dsmode", S.view === "build" && !!S.dsPage && !wide());
+  syncPlayerColours();
   document.body.classList.toggle("wide", wide());
   document.body.classList.toggle("wide3", wide3() && S.view === "game");
   if (S.view === "units" && wide() && S.unitsSel) document.querySelectorAll(".usl [data-act=ds]").forEach(e => { if (e.dataset.id === S.unitsSel.id) (e.closest(".picker-row") || e).classList.add("selu"); });
