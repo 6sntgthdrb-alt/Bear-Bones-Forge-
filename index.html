@@ -3482,6 +3482,9 @@ function terrainHtml(g){
 }
 function keepOpen(k){ return ` data-keep="${k}"${S.keep[k] === false ? "" : " open"}`; }
 /* Who takes the first turn is its own roll-off, separate from Attacker and Defender. */
+/* Whoever's turn it is sees their Stratagems first in the Now box. */
+function turnFirst(g, h){ if (g.turn !== "opp") return h; const m = h.match(/<!--MINE-->([\s\S]*?)<!--\/MINE-->/), o = h.match(/<!--OPP-->([\s\S]*?)<!--\/OPP-->/); if (!m || !o) return h;
+  return h.replace(m[0], () => "<!--MINE-->" + o[1] + "<!--/MINE-->").replace(o[0], () => "<!--OPP-->" + m[1] + "<!--/OPP-->"); }
 const needFirst = g => !!g.role && !g.firstTurn;
 function firstPickHtml(g){
   return `<div class="rolepick"><div class="sec-h">Who takes the first turn?</div><div class="small muted">After both armies have deployed, roll off at the table. The winner takes the first turn.</div>
@@ -3492,7 +3495,7 @@ function battleHtml(g, setup = ""){
   const lists = S.lists;
   const { l, list } = stratsNow(g);
   const who = turnName(g.turn === "me" ? g.names[0] : g.names[1]).replace(/ turn$/, "");
-  return `<div class="card stack battle">
+  return turnFirst(g, `<div class="card stack battle">
     <div class="row"><h3 class="grow">Battle mode</h3><span class="pill acc num">Round ${g.round}</span></div>
     <label class="f" for="glist">Your army<select id="glist" data-ch="glist"><option value="">Choose a list…</option>${lists.map(x => `<option value="${x.id}"${g.listId===x.id?" selected":""}>${esc(x.name)} (${esc(armyName(x.army, x))})</option>`).join("")}</select></label>
     ${!g.role ? `<div class="rolepick"><div class="sec-h">Attacker or defender?</div><div class="small muted">Roll off: the winner chooses. The Attacker is always the left column in victory points. Who takes the first turn is a separate roll-off after you deploy.</div>
@@ -3505,18 +3508,18 @@ function battleHtml(g, setup = ""){
     <div class="row"><span class="small muted grow">${S.settings.turnMode ? `${who} turn · round ${g.round}` : `${who} ${PHASES[g.phase]} phase${g.phase===0 ? " · both players gained 1CP" : ""}`}</span><button class="btn primary" data-act="gnext"${S.settings.turnMode ? ` data-end="1"` : ""}>${S.settings.turnMode ? "End turn →" : g.phase === PHASES.length - 1 ? "End turn →" : "Next phase →"}${!S.settings.turnMode && chkLeft(g) ? ` <small class="nxleft">${chkLeft(g)} to do</small>` : ""}</button></div>
     <div class="nowbox"><div class="now-h"><span class="grow">⚡ Now · ${S.settings.turnMode ? "this turn" : PHASES[g.phase] + " phase"}</span>${chkLeft(g) && (!S.settings.turnMode || g.phase === 0) ? `<span class="pill warn">${chkLeft(g)} to do</span>` : `<span class="pill ok">✓ Done</span>`}</div>
     ${!S.settings.turnMode || g.phase === 0 ? phaseChecklistHtml(g) : ""}`}
-    ${!g.role || needFirst(g) ? "" : l ? `<details class="fold"${keepOpen("g-strats")}><summary class="sec-h">${g.turn === "me" ? "Your Stratagems now" : "Your reactions now"} · ${list.length}</summary>
+    <!--MINE-->${!g.role || needFirst(g) ? "" : l ? `<details class="fold"${keepOpen("g-strats")}><summary class="sec-h">${g.turn === "me" ? "Your Stratagems now" : "Your reactions now"} · ${list.length}</summary>
       <div class="cpnote">You have <b>${num(g.cp[0])} CP</b>.${list.some(s => num(s.cp_cost) > num(g.cp[0])) ? " Faded ones cost more than you have." : ""}</div>
       ${list.length ? list.map(s => stratRow(s, num(g.cp[0]), 0)).join("") : `<div class="small muted">Nothing usable in this phase.</div>`}
       ${!l.det ? `<div class="small muted">Pick a detachment for this list to see its stratagems too.</div>` : ""}
       ${useChal() && challengerStrats().length ? `<label class="f" for="gchal" style="margin-top:8px">Challenger card you hold<select id="gchal" data-ch="gchal"><option value="">None</option>${challengerStrats().map(s => { const nm = s.name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()); return `<option value="${esc(s.name)}"${lc(g.chal||"") === lc(s.name) ? " selected" : ""}>${esc(nm)}</option>`; }).join("")}</select></label>` : ""}</details>
-      ${(() => { const ab = abilitiesNow(l, PHASES[g.phase]); return `<details class="fold"${keepOpen("g-abil")}><summary class="sec-h">Your units' abilities now · ${ab.length}</summary>${ab.length ? ab.map(a => `<details class="srow"><summary><span class="sname">${esc(a.name)}</span><span></span><span class="tags"><span class="abwho">${esc(a.who)}</span></span></summary><div class="rich">${sanitize(a.html)}</div></details>`).join("") : `<div class="small muted">None of your army's abilities mention this phase.</div>`}</details>`; })()}` : `<div class="small muted">Choose your list to see which stratagems and abilities you can use each phase.</div>`}
-    ${g.role && !needFirst(g) ? oppStratsHtml(g) + "</div>" : ""}
+      ${(() => { const ab = abilitiesNow(l, PHASES[g.phase]); return `<details class="fold"${keepOpen("g-abil")}><summary class="sec-h">Your units' abilities now · ${ab.length}</summary>${ab.length ? ab.map(a => `<details class="srow"><summary><span class="sname">${esc(a.name)}</span><span></span><span class="tags"><span class="abwho">${esc(a.who)}</span></span></summary><div class="rich">${sanitize(a.html)}</div></details>`).join("") : `<div class="small muted">None of your army's abilities mention this phase.</div>`}</details>`; })()}` : `<div class="small muted">Choose your list to see which stratagems and abilities you can use each phase.</div>`}<!--/MINE-->
+    <!--OPP-->${g.role && !needFirst(g) ? oppStratsHtml(g) : ""}<!--/OPP-->${g.role && !needFirst(g) ? "</div>" : ""}
     ${g.role && !needFirst(g) && g.phase >= 2 ? `<button class="btn" data-act="calcopen" data-side="${g.turn === "me" ? "me" : "opp"}">🎲 Damage calculator <span class="muted small">hit, wound and save odds</span></button>` : ""}
     ${g.role && S.settings.phaseTips !== false ? (() => { const t = tipsFor()[PHASES[g.phase]] || []; const plan = ["Round 1: skirmish with cheap units, keep your hammers safe, grab the middle.", "Round 2: look for the bad trade you can punish; start bringing your hammers in.", "Round 3: if you have the edge, commit hard. This is usually the turn that decides it.", "Round 4: kills only matter if they win or deny points now. Grab and hold.", "Round 5: everything goes for points; nothing after this turn matters."][Math.min(4, g.round - 1)]; const pick = [plan, ...t.slice(0, 3)]; return pick.length ? `<details class="fold tipsfold"${keepAttr("g-tips")}><summary class="sec-h">Tips for this phase · ${pick.length}</summary><ul class="tips">${pick.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""; })() : ""}
     ${S.marks.length ? `<details class="dsub"><summary>★ Your bookmarks · ${S.marks.length}</summary>${marksHtml()}</details>` : ""}
     ${setup ? `<div class="stack battle-missions">${setup}</div>` : ""}
-  </div>`;
+  </div>`);
 }
 /* ============ phase checklists: the things people forget (battle-shock!) ============ */
 const chkKey = g => `${g.round}-${g.turn}-${g.phase}`;
