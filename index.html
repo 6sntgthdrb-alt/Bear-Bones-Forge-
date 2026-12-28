@@ -828,6 +828,35 @@ nav.tabs{position:fixed}
 nav.tabs button{min-width:0;white-space:nowrap;font-size:.63rem!important;letter-spacing:.01em!important}
 /* No double-tap zoom on phones (pinch-to-zoom still works). */
 html,body,button,a,input,select,textarea,label,summary,[data-act]{touch-action:manipulation}
+/* ---- tablet: side menu + side-by-side panes ---- */
+@media (min-width:900px){
+  nav.tabs{top:0;bottom:0;right:auto;width:92px;grid-template-columns:none;grid-auto-rows:min-content;align-content:start;padding-top:calc(env(safe-area-inset-top) + 86px);border-top:0;border-right:1px solid var(--line);gap:4px}
+  nav.tabs button{padding:12px 0;font-size:.66rem!important}
+  nav.tabs button svg{width:24px;height:24px}
+  nav.tabs .tabind{display:none!important}
+  nav.tabs button[aria-current="page"]{box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+  body{padding-left:92px}
+  .toast{left:calc(50% + 46px);bottom:calc(24px + env(safe-area-inset-bottom))!important}
+  :root{--navh:0px}
+  .turnbar{left:max(100px,calc(50% - 414px))!important}
+  main{padding-bottom:40px}
+  .buildsplit{display:grid;grid-template-columns:minmax(340px,440px) minmax(0,1fr);gap:20px;align-items:start}
+  .buildsplit .buildv{display:flex;flex-direction:column;gap:12px}
+  .buildsplit .bsr{position:sticky;top:calc(var(--toph,90px) + 8px);max-height:calc(100dvh - var(--toph,90px) - 20px);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:14px;padding:0 14px 14px;background:var(--bg)}
+  .buildsplit .dsp-h{position:sticky;top:0;z-index:3;background:var(--bg);padding-top:10px}
+  .selu{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px}
+  .unitsplit{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:20px;align-items:start}
+  .unitsplit .usr{position:sticky;top:calc(var(--toph,90px) + 8px);max-height:calc(100dvh - var(--toph,90px) - 20px);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .dscols{columns:2;column-gap:16px}
+  .dscols .mcard,.dscols .attbox,.dscols .card{break-inside:avoid}
+  .rcols{columns:2;column-gap:16px}.rcols > .card{break-inside:avoid;margin-bottom:12px}
+}
+@media (min-width:1300px){ .dscols{columns:3} }
+.rollres{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:4px;display:flex;flex-direction:column;gap:4px;background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.dicerow{display:flex;flex-wrap:wrap;gap:3px}
+.die{width:22px;height:22px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;font:700 .78rem var(--mono,monospace);border:1px solid var(--line);color:var(--muted);opacity:.7}
+.die.ok{color:var(--text);border-color:var(--ok,#3c9);background:color-mix(in srgb,var(--ok,#3c9) 18%,transparent);opacity:1}
+.die.crit{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 30%,transparent)}
 nav.tabs .tabind{position:absolute;top:0;left:0;width:calc(100% / 6);height:3px;pointer-events:none;display:flex;justify-content:center}
 nav.tabs .tabind::before{content:"";width:46%;height:3px;border-radius:0 0 3px 3px;background:var(--accent);box-shadow:0 0 10px color-mix(in srgb,var(--accent) 60%,transparent)}
 nav.tabs button{transition:transform .14s ease,color .14s}
@@ -1588,6 +1617,7 @@ const S = {
   marks: LS.get("marks", []),
   keep: {},
   syncNote: "Saved on this device",
+  ptsChanges: LS.get("ptsChanges", null),
   dataNote: ""
 };
 const curList = () => S.lists.find(l => l.id === S.cur) || null;
@@ -2331,8 +2361,11 @@ function render(){
   const m = $("#main"); const st = window.scrollY;
   m.innerHTML = ({ lists:viewLists, build:viewBuild, units:viewUnits, rules:viewRules, game:viewGame, data:viewData }[S.view] || viewLists)();
   window.scrollTo(0, st);
-  document.body.classList.toggle("dsmode", S.view === "build" && !!S.dsPage);
-  fitStats(m); measureBars(); if (S.view === "rules") showRTab(false, true); if (S.view === "data") drawAccWheel();
+  document.body.classList.toggle("dsmode", S.view === "build" && !!S.dsPage && !wide());
+  document.body.classList.toggle("wide", wide());
+  if (S.view === "units" && wide() && S.unitsSel) document.querySelectorAll(".usl [data-act=ds]").forEach(e => { if (e.dataset.id === S.unitsSel.id) (e.closest(".picker-row") || e).classList.add("selu"); });
+  if (S.view === "build" && S.dsPage && wide()) document.querySelectorAll(".bsl [data-u]").forEach(e => { if (e.dataset.u === S.dsPage) (e.closest(".unit") || e).classList.add("selu"); });
+  fitStats(m); measureBars(); if (S.view === "rules") showRTab(false, true); if (S.view === "data") { drawAccWheel(); renderOffline(); } syncWake();
 }
 function measureBars(){ const t = $("#top"), n = document.querySelector("nav.tabs"); const r = document.documentElement.style;
   if (t) r.setProperty("--toph", t.offsetHeight + "px"); if (n) r.setProperty("--navh", n.offsetHeight + "px"); }
@@ -2378,7 +2411,7 @@ function viewLists(){
       ${S.askDel === l.id ? `<div class="delask" role="group" aria-label="Confirm delete"><span>Delete this list for good?</span><button class="btn small danger-solid" data-act="ldelyes" data-id="${l.id}">Delete</button><button class="btn small" data-act="ldelno">Cancel</button></div>` : ""}</div>
       <button class="iconbtn delbtn" data-act="ldelask" data-id="${l.id}" aria-label="Delete ${esc(l.name)}">${SVG.trash}</button>${SVG.chev}</div>`;
   }).join("");
-  return `<div class="stack">
+  return `<div class="stack">${pointsAlertHtml()}
     <div class="row"><h2 class="grow">Your army lists</h2></div>
     ${D ? `<div class="row"><button class="btn primary grow" data-act="armypicker">+ New list</button><button class="btn grow" data-act="import-list">Import a list</button></div>` : ""}
     ${items ? `<div class="listgrid">${items}</div>` : `<div class="empty"><p>No lists yet. Start one above.</p></div>`}
@@ -2394,12 +2427,19 @@ function armyResHtml(l){
   const r = searchIds(l.army, q), ids = r.ids.slice(0, 40);
   return `<div class="adddrop">${dsRows(ids, true, r.hints)}${r.ids.length > 40 ? `<div class="small muted" style="padding:6px 0">${r.ids.length - 40} more. Type a bit more to narrow it down.</div>` : ""}</div>`;
 }
-function viewBuild(){ const l = curList(); if (S.dsPage && l && D && l.units.some(u => u.uid === S.dsPage)) return dsPageHtml(l); S.dsPage = null; return buildWrap(viewBuild0()); }
+function viewBuild(){ const l = curList(); const has = S.dsPage && l && D && l.units.some(u => u.uid === S.dsPage);
+  if (has && wide()) return `<div class="buildsplit"><div class="bsl">${buildWrap(viewBuild0())}</div><div class="bsr">${dsPageHtml(l)}</div></div>`;
+  if (has) return dsPageHtml(l); S.dsPage = null; return buildWrap(viewBuild0()); }
 /* ---- Unit page (Build only): a full page for one unit; back button or swipe right returns to the list where you were ---- */
-function openDsPage(uid){ S.dsReturn = window.scrollY; S.dsPage = uid; render(); window.scrollTo(0, 0);
+/* Tablet (900px+): side menu and side-by-side panes. */
+const WIDE_MQ = window.matchMedia("(min-width:900px)");
+const wide = () => WIDE_MQ.matches;
+try { WIDE_MQ.addEventListener("change", () => render()); } catch {}
+function openDsPage(uid){ if (wide()) { S.dsPage = uid; render(); const r = $(".bsr"); if (r) r.scrollTop = 0; return; }
+  S.dsReturn = window.scrollY; S.dsPage = uid; render(); window.scrollTo(0, 0);
   const m = $("#main"); m.style.transition = "none"; m.style.transform = "translateX(30%)"; m.style.opacity = "0";
   requestAnimationFrame(() => requestAnimationFrame(() => { m.style.transition = "transform .24s cubic-bezier(.2,.8,.2,1), opacity .2s"; m.style.transform = ""; m.style.opacity = ""; })); }
-function closeDsPage(fromSwipe){ const m = $("#main"), y = S.dsReturn || 0, back = () => { S.dsPage = null; render(); window.scrollTo(0, y);
+function closeDsPage(fromSwipe){ if (wide()) { S.dsPage = null; render(); return; } const m = $("#main"), y = S.dsReturn || 0, back = () => { S.dsPage = null; render(); window.scrollTo(0, y);
     m.style.transition = "none"; m.style.transform = "translateX(-12%)"; m.style.opacity = ".3";
     requestAnimationFrame(() => requestAnimationFrame(() => { m.style.transition = "transform .22s cubic-bezier(.2,.8,.2,1), opacity .2s"; m.style.transform = ""; m.style.opacity = ""; })); };
   if (fromSwipe) { m.style.transition = "transform .16s ease-in, opacity .16s"; m.style.transform = "translateX(60%)"; m.style.opacity = "0"; setTimeout(back, 150); } else back(); }
@@ -2607,12 +2647,14 @@ function viewUnits(){
   if (mine) {
     const v = validate(l);
     body = `<label class="check"><input type="checkbox" data-ch="rmine" checked><span>Only units in <b>${esc(l.name)}</b>, with the wargear you picked</span></label>` +
-      (l.units.length ? listDsHtml(l) : `<div class="empty">This list has no units yet.</div>`);
+      (l.units.length ? `<div class="dscols">${listDsHtml(l)}</div>` : `<div class="empty">This list has no units yet.</div>`);
   } else {
     const q = S.rulesQ.trim().toLowerCase();
     const sr = searchIds(army, q), ids = sr.ids;
     body = (l ? `<label class="check"><input type="checkbox" data-ch="rmine"><span>Only units in <b>${esc(l.name)}</b>, with the wargear you picked</span></label>` : "") + `<input type="search" id="rq" data-in="rulesq" placeholder="Search ${armyName(army)} by name or ability, e.g. deep strike" value="${esc(S.rulesQ)}" aria-label="Search datasheets">
       <div id="rqres">${dsRows(ids, false, sr.hints)}</div>`;
+    if (wide()) { const sel = S.unitsSel && D.ds[S.unitsSel.id] ? S.unitsSel : null;
+      body = `<div class="unitsplit"><div class="usl stack">${body}</div><div class="usr">${sel ? `<h2 style="margin:0 0 8px">${esc(D.ds[sel.id].name)}</h2>${dsSheetHtml(sel.id, false, sel.u, sel.all)}` : `<div class="empty">Tap a datasheet on the left to see it here.</div>`}</div></div>`; }
   }
   return `<div class="stack">
     <div class="small muted">${l ? `Showing datasheets for <b style="color:var(--text)">${esc(l.name)}</b>` : `Datasheets for:`}</div>
@@ -2637,7 +2679,7 @@ function viewRules(){
     body = `<div class="sec-h">Your bookmarks · ${S.marks.length}</div>` + marksHtml();
   } else if (S.rulesTab === "army") {
     const ab = armyRules(army);
-    body = ab.length ? ab.map(a => `<div class="card"><h3>${esc(a.name)}</h3><div class="rich">${sanitize(a.description)}</div></div>`).join("") : `<div class="empty">No army rules found in the data for ${armyName(army)}.</div>`;
+    body = ab.length ? `<div class="rcols">${ab.map(a => `<div class="card"><h3>${esc(a.name)}</h3><div class="rich">${sanitize(a.description)}</div></div>`).join("")}</div>` : `<div class="empty">No army rules found in the data for ${armyName(army)}.</div>`;
   } else if (S.rulesTab === "det") {
     const dets = detachmentsFor(army);
     const mineK = new Set(listDets(l).map(d => d.key));
@@ -2880,14 +2922,15 @@ function dsBody(id, opt = {}){
     `;
   return foldDs(html);
 }
-function dsSheet(id, fromPicker, uid, all){
-  const d = D.ds[id]; if (!d) return;
+function dsSheet(id, fromPicker, uid, all){ const d = D.ds[id]; if (!d) return; openSheet("ds", d.name, dsSheetHtml(id, fromPicker, uid, all)); }
+function dsSheetHtml(id, fromPicker, uid, all){
+  const d = D.ds[id]; if (!d) return "";
   const l = curList(), u = uid && l ? l.units.find(x => x.uid === uid) : null;
   const wp = u && !all ? unitWeapons(u) : null;
   const note = u ? `<div class="row small muted"><span class="grow">${wp ? "Showing only the wargear you picked for this unit." : "Showing all wargear this unit can take."}</span><button class="btn small" data-act="ds" data-id="${id}" data-u="${uid}"${wp ? ` data-all="1"` : ""}>${wp ? "Show all wargear" : "Only my wargear"}</button></div>` : "";
   const html = (isLegends(id) ? `<div class="issue">This is a <b>Legends</b> datasheet. It isn't allowed in most matched play events.</div>` : "") + note + dsBody(id, wp ? { weapons: wp, compact: true } : {}) + `${fromPicker && curList() ? `<button class="btn primary" data-act="add" data-id="${id}" data-close="1">Add to ${esc(curList().name)}</button>` : ""}
     <div class="credit">Datasheet from Wahapedia</div>`;
-  openSheet("ds", d.name, html);
+  return html;
 }
 
 /* ---- Game ---- */
@@ -3028,6 +3071,48 @@ function calcAttack(w, firing, tg, o = {}){
   const kills = Math.min(tg.models, ((unsaved * Math.min(D_, tg.w)) * fnpKeep + devW * devD * fnpKeep) / tg.w);
   return { A, hits, wounds, unsaved: unsaved + devW, dmg, kills, hitNeed, wNeed, sNeed, critT, k, fnpN, D_ };
 }
+/* ============ dice roller: one real roll of the attack the calculator is set up for ============ */
+const d6 = () => 1 + Math.floor(Math.random() * 6);
+function rollExpr(v){ v = String(v || "").toUpperCase().replace(/\s/g, ""); let t = 0;
+  v.split("+").forEach(part => { const m = part.match(/^(\d*)D(\d+)$/); if (m) { for (let i = 0; i < (m[1] ? +m[1] : 1); i++) t += 1 + Math.floor(Math.random() * +m[2]); } else t += num(part); }); return t; }
+function rollAttack(w, firing, tg, o = {}){
+  const r = calcAttack(w, firing, tg, o), k = r.k, fx = o.fx || {}, melee = /melee/i.test(w.type || w.range || ""), d = lc(plain(w.description || ""));
+  const rrMax = (a, b) => a === "all" || b === "all" ? "all" : a === "1" || b === "1" ? "1" : "";
+  const xStr = re => { const m = d.match(re); return m ? m[1] : "0"; };
+  /* attacks: roll A for each model, then add the fixed extras (Blast, Cleave, bonuses) */
+  let A = 0; for (let i = 0; i < firing; i++) A += rollExpr(w.a); if (k.rapid && o.half) for (let i = 0; i < firing; i++) A += rollExpr(xStr(/rapid fire (d?\d+)/));
+  A += Math.round(r.A - avgDice(w.a) * firing - (k.rapid && o.half ? k.rapid * firing : 0)); A = Math.max(0, A);
+  const log = { hit: [], wound: [], save: [] }; let hits = 0, crits = 0;
+  if (k.torrent) hits = A;
+  else { const critOn = fx.crit5 ? 5 : 6, indir = is11() && k.indirect && o.indirect && !melee, rr = indir ? "" : rrMax(o.rrHit || "", fx.rrHit || "");
+    for (let i = 0; i < A; i++) { let x = d6(), ok = x !== 1 && (x >= r.hitNeed || x >= critOn);
+      if (!ok && (rr === "all" || (rr === "1" && x === 1))) { x = d6(); ok = x !== 1 && (x >= r.hitNeed || x >= critOn); }
+      const c = x >= critOn; log.hit.push([x, ok, c]); if (ok) { hits++; if (c) crits++; } } }
+  let sus = 0; if (k.sustained) for (let i = 0; i < crits; i++) sus += rollExpr(xStr(/sustained hits (d?\d+)/) || "1");
+  const auto = k.lethal ? crits : 0, toRoll = hits + sus - auto;
+  const rrW = k.twin ? "all" : rrMax(o.rrWound || "", fx.rrWound || "");
+  let wounds = auto, dev = 0;
+  for (let i = 0; i < toRoll; i++) { let x = d6(), ok = x !== 1 && (x >= r.wNeed || x >= r.critT);
+    if (!ok && (rrW === "all" || (rrW === "1" && x === 1))) { x = d6(); ok = x !== 1 && (x >= r.wNeed || x >= r.critT); }
+    const c = ok && x >= r.critT; log.wound.push([x, ok, c]); if (ok) { if (c && k.dev) dev++; else wounds++; } }
+  let unsaved = 0; for (let i = 0; i < wounds; i++) { const x = d6(), ok = r.sNeed <= 6 && x !== 1 && x >= r.sNeed; log.save.push([x, ok, false]); if (!ok) unsaved++; }
+  /* damage: each failed save hits one model (no spill-over); Devastating Wounds are mortal wounds after that */
+  const melta = k.melta && o.half ? xStr(/melta (d?\d+)/) : "0";
+  const dmgRoll = () => { let x = rollExpr(w.d) + (fx.dMod || 0) + rollExpr(melta); if (fx.dmgMinus) x = Math.max(1, x - fx.dmgMinus); return x; };
+  const fnp = r.fnpN, keep = n => { if (!fnp) return n; let k2 = 0; for (let i = 0; i < n; i++) if (d6() < fnp) k2++; return k2; };
+  let left = tg.models, hp = tg.w, dmg = 0, kills = 0;
+  const hurt = (n, spill) => { while (n > 0 && left > 0) { const t = Math.min(n, hp); hp -= t; dmg += t; n -= t; if (hp <= 0) { kills++; left--; hp = tg.w; if (!spill) return; } else if (!spill) return; } };
+  for (let i = 0; i < unsaved; i++) hurt(keep(dmgRoll()), false);
+  for (let i = 0; i < dev; i++) hurt(keep(dmgRoll()), !is11());
+  return { A, hits: hits + sus, crits, wounds: wounds + dev, dev, unsaved: unsaved + dev, dmg, kills, models: tg.models, r, log };
+}
+function rollHtml(x){ if (!x) return "";
+  const dice = arr => arr.length ? `<div class="dicerow">${arr.slice(0, 80).map(([v, ok, c]) => `<span class="die${ok ? " ok" : ""}${c ? " crit" : ""}">${v}</span>`).join("")}${arr.length > 80 ? `<span class="small muted">+${arr.length - 80}</span>` : ""}</div>` : "";
+  return `<div class="rollres"><div class="row"><b class="grow">🎲 You rolled</b><span class="pill num">${x.dmg} damage · ${x.kills} of ${x.models} killed</span></div>
+    <div class="small">Attacks <b>${x.A}</b> → Hits <b>${x.hits}</b>${x.crits ? ` (${x.crits} crit)` : ""} → Wounds <b>${x.wounds}</b>${x.dev ? ` (${x.dev} Devastating)` : ""} → Failed saves <b>${x.unsaved}</b></div>
+    ${x.log.hit.length ? `<div class="small muted">Hit rolls (${x.r.hitNeed}+)</div>${dice(x.log.hit)}` : ""}
+    ${x.log.wound.length ? `<div class="small muted">Wound rolls (${Math.min(x.r.wNeed, x.r.critT)}+)</div>${dice(x.log.wound)}` : ""}
+    ${x.log.save.length ? `<div class="small muted">Their saves (${x.r.sNeed > 6 ? "none" : x.r.sNeed + "+"}) · green = saved</div>${dice(x.log.save)}` : ""}</div>`; }
 function oddsLine(w, tg){
   const k = weaponKw(w), wn = woundNeed(num(w.s), tg.t), sv = saveNeed(w, tg, false);
   let crit = 6; k.anti.forEach(a => { if ([...tg.kw].some(x => x === a.kw || x.includes(a.kw))) crit = Math.min(crit, a.n); });
@@ -3163,7 +3248,8 @@ function calcHtml(){
   const wpFx = wp ? [...atkFx.filter(e => (e.scope === "any" || (e.scope === "melee") === wp.melee) && (!e.member || e.member.uid === wp.u.uid)), ...defFx.filter(e => e.scope === "any" || (e.scope === "melee") === wp.melee)] : [];
   const abRow = e => `<label class="check abfx${defFx.includes(e) ? " abdef" : ""}"><input type="checkbox" data-ch="calcab" data-id="${esc(e.id)}"${isOn(e) ? " checked" : ""}><span><b>${esc(e.name)}</b> <span class="muted small">· ${esc(e.src)}</span><span class="abtx">${esc(e.text)}</span></span></label>`;
   let res = "";
-  if (w && tg) { const r = calcAttack(w, Math.max(1, num(c.firing)), tg, Object.assign({}, c, { fx: fxFor(wp) }));
+  if (w && tg) { const ro = Object.assign({}, c, { fx: fxFor(wp) }), rf = Math.max(1, num(c.firing)), r = calcAttack(w, rf, tg, ro);
+    const rkey = [wp.key, tg.name, rf, JSON.stringify([c.half, c.cover, c.still, c.charged, c.plunge, c.indirect, c.indirSeen, c.rrHit, c.rrWound])].join("|"); S.rollCtx = { w, firing: rf, tg, o: ro, key: rkey }; if (S.lastRoll && S.lastRoll.key !== rkey) S.lastRoll = null;
     const f = x => x >= 10 ? x.toFixed(0) : x.toFixed(1);
     const counted = [r.k.lethal && "Lethal Hits", r.k.sustained && "Sustained Hits", r.k.dev && "Devastating Wounds", r.k.torrent && "Torrent", r.k.twin && "Twin-linked", r.k.blast && "Blast", r.k.cleave && is11() && "Cleave", r.k.psychic && is11() && "Psychic", r.k.melta && "Melta", r.k.rapid && "Rapid Fire", r.k.lance && "Lance", r.k.heavy && "Heavy", r.k.anti.length && "Anti-"].filter(Boolean);
     res = `<div class="calcres">
@@ -3173,6 +3259,8 @@ function calcHtml(){
       <div class="crow"><span>Failed saves ${r.sNeed > 6 ? "(no save)" : `(save ${r.sNeed}+)`}${r.k.dev ? " incl. Devastating" : ""}</span><b>${f(r.unsaved)}</b></div>
       <div class="crow big2"><span>Expected damage</span><b>${f(r.dmg)}</b></div>
       <div class="crow big2"><span>Models killed (≈)</span><b>${f(r.kills)} <small>of ${tg.models}</small></b></div>
+      <button class="btn primary" data-act="calcroll" style="margin:6px 0">🎲 Roll the dice</button>
+      <div id="rollres">${S.lastRoll ? rollHtml(S.lastRoll.x) : ""}</div>
       <div class="small muted">Averages over many rolls, not a promise.${counted.length ? " Counted: " + counted.join(", ") + "." : ""}${r.fnpN ? ` Feel No Pain ${r.fnpN}+ included.` : ""}${dg.members.length > 1 ? ` Wounds go to ${esc(D.ds[dg.body.ds].name)} first, so their stats are used.` : ""}</div></div>`; }
   const wOpts = ag.members.length > 1 ? ag.members.map(u => `<optgroup label="${esc(D.ds[u.ds].name)}">${wps.filter(x => x.u === u).map(x => opt(x.key, x.w.name + " (" + (x.melee ? "melee" : x.w.range + '"') + ")", c.weapon)).join("")}</optgroup>`).join("")
     : wps.map(x => opt(x.key, x.w.name + " (" + (x.melee ? "melee" : x.w.range + '"') + ")", c.weapon)).join("");
@@ -3496,6 +3584,7 @@ function viewData(){
       <div class="seg" role="group" aria-label="Edition">${[10, 11].map(e => `<button data-act="edition" data-v="${e}" aria-pressed="${ED() === e}">${e}th edition</button>`).join("")}</div>
       <p class="small muted" style="margin:0">Each edition keeps its own Wahapedia data and its own lists. ${ED() === 11 ? "11th edition lists use Detachment Points, several detachments, tiered points and Leader/Support rules. The calculator, rules glossary, Briefing and phase tips follow 11th edition rules. Missions are still Chapter Approved 2025-26, because the 11th edition 2026-27 deck isn't on Wahapedia yet." : "Switch to 11th to build lists with the new rules."}</p></div>
     <h2>Wahapedia data · ${ED()}th edition</h2>
+    ${pointsAlertHtml()}
     ${D ? `<div class="card"><div class="row"><span class="pill ok">Loaded</span><span class="small muted grow">Wahapedia update: ${esc(r.lastUpdate||"unknown")} · loaded ${new Date(r.importedAt).toLocaleDateString("en-NZ")}</span></div>
       <div class="small" style="margin-top:6px">${counts.factions} armies, ${counts.units} datasheets, ${counts.enh} enhancements, ${counts.strat} stratagems.</div></div>`
       : `<div class="card"><span class="pill warn">Not loaded</span><p class="small">Load the data once. If you're signed in to Claude it's saved to your account, so loading it on your computer also puts it on your phone.</p></div>`}
@@ -3539,6 +3628,9 @@ function viewData(){
       <div class="row"><button class="btn" data-act="backup">Save backup file</button>${!window.claude && (D || M) ? `<button class="btn primary" data-act="backupall">Save everything</button>` : ""}<button class="btn" data-act="import">Load backup file</button></div>
       ${!window.claude && /^https?:$/.test(location.protocol) ? `<button class="btn" data-act="sitedata">Reload data from the site</button>` : ""}
       ${!window.claude ? `<p class="small muted" style="margin:0"><b>Save everything</b> puts your rules data, missions, lists and icons in one file. Load it on a new device to set it up in one go.</p>` : ""}</div>
+    <div class="card stack" style="gap:8px"><h3>At the table</h3>
+      <label class="check"><input type="checkbox" data-ch="keepawake"${S.settings.keepAwake !== false ? " checked" : ""}><span>Keep the screen awake on the Game tab</span></label>
+      <div id="offl"><span class="small muted">Checking offline…</span></div></div>
     <div class="card stack" style="gap:8px"><label class="check"><input type="checkbox" data-ch="legends"${S.settings.legends?" checked":""}><span>Show Legends datasheets</span></label>
       <label class="check"><input type="checkbox" data-ch="crucible"${S.settings.crucible ? " checked" : ""}><span>Show Crucible of Champions (build-your-own characters, narrative rules)</span></label></div>
     <div class="card stack about"><h3>About</h3>
@@ -3627,7 +3719,8 @@ async function importFiles(files){
   };
   const switched = ed !== ED();
   if (switched) { S.settings.edition = ed; LS.set("settings", S.settings); if (S.cur && listEd(curList()) !== ed) S.cur = null; }
-  D = buildIndex(out); syncGlossary();
+  const ptsDone = watchPoints(out);
+  D = buildIndex(out); syncGlossary(); ptsDone();
   const skipped = FILES.filter(f => !seen.includes(f.toLowerCase()));
   S.dataNote = msNote + `Loaded ${seen.length} ${ed}th edition files.` + (switched ? ` The app is now on ${ed}th edition (change it in Settings).` : "") + (skipped.length ? ` Not included: ${skipped.map(s=>s+".csv").join(", ")}.` : "");
   render();
@@ -3675,7 +3768,7 @@ function importBackup(b){
   if (b.rules && b.rules.packed) b.rules = unpackRules(b.rules);
   if (b.rules && b.rules.datasheets) { const re = rawEd(b.rules); b.rules.edition = re;
     if (re !== ED() && !D) { S.settings.edition = re; LS.set("settings", S.settings); }
-    if (re === ED()) { D = buildIndex(b.rules); syncGlossary(); } const js = JSON.stringify(b.rules); IDB.set(wdKey(re), js); if (Cloud.ready) pushToCloud(wdKey(re), js, { importedAt:b.rules.importedAt, lastUpdate:b.rules.lastUpdate }); extra += ` ${re}th edition rules data loaded.`; }
+    if (re === ED()) { const ptsDone = watchPoints(b.rules); D = buildIndex(b.rules); syncGlossary(); ptsDone(); } const js = JSON.stringify(b.rules); IDB.set(wdKey(re), js); if (Cloud.ready) pushToCloud(wdKey(re), js, { importedAt:b.rules.importedAt, lastUpdate:b.rules.lastUpdate }); extra += ` ${re}th edition rules data loaded.`; }
   if (b.missions && b.missions.format === "listforge-missions") { M = b.missions; const js = JSON.stringify(M); IDB.set("ms", js); if (Cloud.ready) pushToCloud("ms", js, { importedAt:M.importedAt || Date.now() }); extra += " Missions loaded."; }
   return extra.trim() + ` Backup loaded: ${n} list${n===1?"":"s"} added or updated, ${ic} icon${ic===1?"":"s"}.`;
 }
@@ -3743,7 +3836,8 @@ document.addEventListener("click", e => {
     }
     case "rmunit": { const u = U(); if (!u) break; l.units = l.units.filter(x => x !== u); l.units.forEach(x => { if (x.lead === u.uid) x.lead = null; }); saveList(l); render(); break; }
     case "dupunit": { const u = U(); if (!u) break; if (l.units.filter(x => x.ds === u.ds).length >= maxOf(u.ds)) { toast("That's the maximum for this unit."); break; } const c = { ...JSON.parse(JSON.stringify(u)), uid:uid(), warlord:false, enh:null, lead:null }; l.units.splice(l.units.indexOf(u)+1, 0, c); saveList(l); render(); break; }
-    case "ds": dsSheet(t.dataset.id, S.view === "build" && !t.dataset.u, t.dataset.u, !!t.dataset.all); break;
+    case "ds": if (S.view === "units" && wide() && !t.closest(".sheet")) { S.unitsSel = { id: t.dataset.id, u: t.dataset.u, all: !!t.dataset.all }; render(); const r = $(".usr"); if (r) r.scrollTop = 0; break; }
+      dsSheet(t.dataset.id, S.view === "build" && !t.dataset.u, t.dataset.u, !!t.dataset.all); break;
     case "addopen": S.addOpen = S.addOpen === t.dataset.v ? null : t.dataset.v; S.addQ = ""; render(); break;
     case "close": closeSheet(t.dataset.kind); if (t.dataset.kind === "coll") render(); break;
     case "share": shareList(); break;
@@ -3803,6 +3897,8 @@ document.addEventListener("click", e => {
     case "rmdet": { const l2 = curList(); if (!l2) break; setDets(l2, listDets(l2).filter(x => x.key !== t.dataset.key));
       l2.units.forEach(x => { if (x.enh && D.enhById[x.enh] && !matchDet(D.enhById[x.enh], listDets(l2))) x.enh = null; }); saveList(l2); render(); break; }
     case "edition": setEdition(+t.dataset.v); break;
+    case "calcroll": { const c2 = S.rollCtx; if (!c2) break; const x = rollAttack(c2.w, c2.firing, c2.tg, c2.o); S.lastRoll = { key: c2.key, x }; const el = $("#rollres"); if (el) el.innerHTML = rollHtml(x); try { navigator.vibrate && navigator.vibrate(15); } catch {} break; }
+    case "ptsdismiss": S.ptsChanges = null; LS.set("ptsChanges", null); render(); break;
     case "wgcauto": { const u2 = l && l.units.find(x => x.uid === t.dataset.u); if (u2 && u2.wgc) { delete u2.wgc[t.dataset.k]; saveList(l); render(); } break; }
     case "detpicker": {
       const l2 = curList(); if (!l2) break; const dets = detachmentsFor(l2.army);
@@ -3983,6 +4079,7 @@ document.addEventListener("change", e => {
   else if (k === "look") { S.settings[t.dataset.k] = t.checked; LS.set("settings", S.settings); applyMode(); render(); return; }
   else if (k === "cmpa" || k === "cmpb") { S[k === "cmpa" ? "cmpA" : "cmpB"] = t.value; openSheet("compare", "Compare lists", compareHtml()); return; }
   else if (k === "shareopt" && t.type === "checkbox") { S.shareOpt = Object.assign(shareOpts(), { [t.dataset.k]: t.checked }); LS.set("shareOpt", S.shareOpt); S.shareOptsOpen = true; shareList(); return; }
+  else if (k === "keepawake") { S.settings.keepAwake = t.checked; LS.set("settings", S.settings); syncWake(); return; }
   else if (k === "legends") { S.settings.legends = t.checked; LS.set("settings", S.settings); render(); return; }
   else if (k === "crucible") { S.settings.crucible = t.checked; LS.set("settings", S.settings); render(); return; }
   if (l) saveList(l);
@@ -4188,7 +4285,50 @@ applyMode();
 })();
 
 /* ============ swipe across the page to move between the bottom tabs ============ */
-function goView(v){ if (v !== "build") S.dsPage = null; S.view = v; LS.set("view", S.view); S.confirmDel = null; S.confirmGame = false; render(); window.scrollTo(0, 0); }
+/* ============ keep the screen awake during a game ============ */
+let wakeSentinel = null, wakeBusy = false;
+async function syncWake(){
+  if (wakeBusy) return; const want = S.view === "game" && S.settings.keepAwake !== false && document.visibilityState === "visible";
+  wakeBusy = true;
+  try {
+    if (want && !wakeSentinel && navigator.wakeLock) { wakeSentinel = await navigator.wakeLock.request("screen"); wakeSentinel.addEventListener("release", () => { wakeSentinel = null; }); }
+    else if (!want && wakeSentinel) { const w = wakeSentinel; wakeSentinel = null; await w.release(); }
+  } catch { wakeSentinel = null; } finally { wakeBusy = false; }
+}
+document.addEventListener("visibilitychange", syncWake);
+/* ============ offline check: app cached + rules data saved on this device ============ */
+async function offlineState(){
+  const out = { sw: false, app: false, data: !!D, missions: !!M };
+  try { out.sw = !!(navigator.serviceWorker && navigator.serviceWorker.controller); } catch {}
+  try { out.app = !!(window.caches && (await caches.match("./index.html") || await caches.match("./"))); } catch {}
+  out.ready = out.sw && out.app && out.data;
+  return out;
+}
+async function renderOffline(){ const el = $("#offl"); if (!el) return; const o = await offlineState();
+  const row = (ok, t) => `<div class="small">${ok ? "✅" : "⬜"} ${t}</div>`;
+  el.innerHTML = `<div class="row"><span class="pill ${o.ready ? "ok" : "warn"}">${o.ready ? "Ready offline ✓" : "Not ready offline yet"}</span></div>
+    <div class="stack" style="gap:2px;margin-top:6px">${row(o.app && o.sw, "App saved on this device")}${row(o.data, `${ED()}th edition rules data saved on this device`)}${row(o.missions, "Missions saved on this device")}</div>
+    <p class="small muted" style="margin:6px 0 0">${o.ready ? "You can open the app and play a game with no signal. Your lists and game save on the device and sync when you're back online." : !o.sw ? "Open the website (the GitHub Pages link) once with signal, ideally added to your Home Screen. The Claude version keeps your data but needs a connection to open." : "Open each tab once with signal and it'll be saved for offline use."}</p>`; }
+/* ============ points-change alerts after new Wahapedia data ============ */
+const inCtx = (l, fn) => { const prev = costCtx; costCtx = l.army; try { return fn(); } finally { costCtx = prev; } };
+const listTotal = l => validate(l).total;
+function listSnapshot(){ const snap = {}; if (!D) return snap;
+  S.lists.filter(l => listEd(l) === (D.ed || 10)).forEach(l => { try { snap[l.id] = { total: listTotal(l), units: inCtx(l, () => l.units.map(u => ({ uid: u.uid, name: D.ds[u.ds] ? D.ds[u.ds].name : "?", pts: unitCost(u) }))) }; } catch {} });
+  return snap; }
+/* Call before replacing D with new data of the same edition; then call the result after. */
+function watchPoints(newRaw){ const snap = D && newRaw && (D.ed || 10) === rawEd(newRaw) ? listSnapshot() : null;
+  return () => { if (!snap) return; let pc = []; try { pc = pointsChanges(snap); } catch {} if (pc.length) { S.ptsChanges = pc; LS.set("ptsChanges", pc); } }; }
+function pointsChanges(before){ const out = [];
+  S.lists.filter(l => before[l.id]).forEach(l => { const b = before[l.id], ch = [];
+    inCtx(l, () => l.units.forEach(u => { const o = b.units.find(x => x.uid === u.uid); if (!o || !D.ds[u.ds]) return; const n = unitCost(u); if (n !== o.pts) ch.push({ name: o.name, from: o.pts, to: n }); }));
+    const total = listTotal(l); if (ch.length || total !== b.total) out.push({ id: l.id, name: l.name, from: b.total, to: total, limit: l.points, units: ch }); });
+  return out; }
+function pointsAlertHtml(){ const pc = S.ptsChanges; if (!pc || !pc.length) return "";
+  return `<div class="card stack ptsalert"><div class="row"><h3 class="grow">🔔 Points changed in your lists</h3><button class="btn small" data-act="ptsdismiss">Got it</button></div>
+    ${pc.map(x => `<div><div class="row"><b class="grow">${esc(x.name)}</b><span class="pill num${x.to > x.limit ? " warn" : ""}">${x.from} → ${x.to} / ${x.limit}</span></div>
+      ${x.to > x.limit ? `<div class="small" style="color:var(--bad)">Now ${x.to - x.limit} pts over the limit.</div>` : ""}
+      <div class="small muted">${x.units.map(u => `${esc(u.name)}: ${u.from} → ${u.to} (${u.to > u.from ? "+" : ""}${u.to - u.from})`).join(" · ")}</div></div>`).join("")}</div>`; }
+function goView(v){ if (v !== "build") S.dsPage = null; S.view = v; LS.set("view", S.view); S.confirmDel = null; S.confirmGame = false; render(); window.scrollTo(0, 0); syncWake(); }
 (function(){
   let st = null;
   const main = () => $("#main");
@@ -4758,7 +4898,7 @@ window.addEventListener("hashchange", () => { if (/^#list=/.test(location.hash))
     S.lists = [...byId.values()].sort((a,b) => (b.updated||0) - (a.updated||0));
     LS.set("lists", S.lists); LS.set("icons", S.icons);
     for (const l of S.lists) if (!cloudIds.has(l.id)) await Cloud.put("list-"+l.id, JSON.parse(JSON.stringify(l))).catch(()=>{});
-    const wd = await pullFromCloud(wdKey(), D?.raw?.importedAt); if (wd) D = buildIndex(wd);
+    const wd = await pullFromCloud(wdKey(), D?.raw?.importedAt); if (wd) { const ptsDone = watchPoints(wd); D = buildIndex(wd); ptsDone(); }
     const ms = await pullFromCloud("ms", M?.importedAt); if (ms) M = ms;
     const glk = ED() === 11 ? "gl11" : "gl", gl = await pullFromCloud(glk, (ED() === 11 ? G11 : G10)?.importedAt); if (gl) { if (ED() === 11) G11 = gl; else G10 = gl; }
     syncGlossary();
