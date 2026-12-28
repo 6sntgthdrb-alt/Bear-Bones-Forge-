@@ -3488,7 +3488,14 @@ function viewGame0(){
   let setup, rest = "";
   if (M) {
     const deps = depList(g), prims = primList(g), dep = deps.find(d => d.name === g.dep), pri = prims.find(c => c.name === g.pri), tw = M.twists.find(c => c.name === g.twist);
-    setup = `<details class="card foldcard"${keepOpen("g-mission")}><summary><h3>Mission</h3><span class="muted small">${esc([g.pri, g.dep].filter(Boolean).join(" · ") || "Not chosen yet")}</span></summary><div class="stack" style="margin-top:10px">
+    /* Once the game has started (Attacker/Defender chosen), show just the primary mission; the pickers come back with Change mission. */
+    const compact = g.role && (g.pri || g.dep) && !S.gMissEdit;
+    setup = compact ? `<details class="card foldcard"${keepOpen("g-mission")}><summary><h3>Mission</h3><span class="muted small">${esc([g.pri, g.dep].filter(Boolean).join(" · "))}</span></summary><div class="stack" style="margin-top:10px">
+      ${cardHtml(pri, "Primary", true)}${tw ? cardHtml(tw, "Twist", false, g.ps[0].mode === g.ps[1].mode ? g.ps[0].mode : "") : ""}
+      ${dep ? `<details class="dsub"><summary>Deployment map · ${esc(dep.name)}</summary><figure class="map" style="margin-top:8px"><img src="${dep.img}" alt="${esc(dep.name)} deployment map"><figcaption>${esc(dep.size)} · ${esc(dep.name)}</figcaption></figure></details>` : ""}
+      <div class="row"><span class="grow"></span><button class="btn small" data-act="gmissedit">Change mission</button></div>
+    </div></details>` : `<details class="card foldcard"${keepOpen("g-mission")}><summary><h3>Mission</h3><span class="muted small">${esc([g.pri, g.dep].filter(Boolean).join(" · ") || "Not chosen yet")}</span></summary><div class="stack" style="margin-top:10px">
+      ${g.role && S.gMissEdit ? `<div class="row"><span class="small muted grow">Change the mission, then tap Done.</span><button class="btn small primary" data-act="gmissdone">Done</button></div>` : ""}
       ${is11() ? `<div class="small muted">These are the Chapter Approved 2025-26 missions. 11th edition matched play uses the new Chapter Approved 2026-27 deck (missions built around Force Dispositions), which isn't on Wahapedia yet, so check your deck or event pack for the mission you're playing.</div>` : ""}
       <div class="row"><span class="grow"></span><button class="btn small primary" data-act="grandom">Random mission</button></div>
       <div class="seg" role="group" aria-label="Game size">${SIZES_G.map(z => `<button data-act="gsize" data-v="${z}" aria-pressed="${g.size===z}">${z}</button>`).join("")}</div>
@@ -3943,6 +3950,8 @@ document.addEventListener("click", e => {
     case "rmdet": { const l2 = curList(); if (!l2) break; setDets(l2, listDets(l2).filter(x => x.key !== t.dataset.key));
       l2.units.forEach(x => { if (x.enh && D.enhById[x.enh] && !matchDet(D.enhById[x.enh], listDets(l2))) x.enh = null; }); saveList(l2); render(); break; }
     case "edition": setEdition(+t.dataset.v); break;
+    case "gmissedit": S.gMissEdit = true; render(); break;
+    case "gmissdone": S.gMissEdit = false; render(); break;
     case "calcroll": { const c2 = S.rollCtx; if (!c2) break; const x = rollAttack(c2.w, c2.firing, c2.tg, c2.o); S.lastRoll = { key: c2.key, x }; const el = $("#rollres"); if (el) el.innerHTML = rollHtml(x); try { navigator.vibrate && navigator.vibrate(15); } catch {} break; }
     case "ptsdismiss": S.ptsChanges = null; LS.set("ptsChanges", null); render(); break;
     case "wgcauto": { const u2 = l && l.units.find(x => x.uid === t.dataset.u); if (u2 && u2.wgc) { delete u2.wgc[t.dataset.k]; saveList(l); render(); } break; }
