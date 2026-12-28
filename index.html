@@ -2441,9 +2441,11 @@ function render(){
   tabInd(TAB_ORDER.indexOf(S.view), true);
   renderTop();
   const m = $("#main"); const st = window.scrollY;
+  /* keep the tablet side columns where they were (they scroll on their own) */
+  const inner = [".gleft", ".gmid", ".gright", ".usr"].map(c => [c, (m.querySelector(c) || {}).scrollTop || 0]);
   m.innerHTML = ({ lists:viewLists, build:viewBuild, units:viewUnits, rules:viewRules, game:viewGame, data:viewData }[S.view] || viewLists)();
   if (PAGE_TIPS[S.view] && !(S.settings.tipsSeen || {})[S.view] && !(S.view === "game" && !(S.game && S.game.role))) m.insertAdjacentHTML("afterbegin", `<div class="tipcard"><span style="font-size:20px">💡</span><div class="grow">${PAGE_TIPS[S.view]}</div><button class="btn small" data-act="tipseen" data-v="${S.view}">Got it</button></div>`);
-  window.scrollTo(0, st);
+  window.scrollTo(0, st); inner.forEach(([c, y]) => { const el = m.querySelector(c); if (el && y) el.scrollTop = y; });
   document.body.classList.toggle("dsmode", S.view === "build" && !!S.dsPage && !wide());
   document.body.classList.toggle("wide", wide());
   document.body.classList.toggle("wide3", wide3() && S.view === "game");
@@ -3508,8 +3510,7 @@ function phaseChecklist(g){
   const ps = (g.ps || [])[me ? 0 : 1] || {}, tactical = ps.mode === "tactical";
   const who = me ? "your" : "their";
   const L = {
-    0: ["Both players gained 1 CP (the app added it)",
-        `Battle-shock tests for ${who} units that are below half-strength${e11 ? " or already battle-shocked" : ""}: roll 2D6, pass on their Leadership or more` + (half.length || shocked.length ? ` <span class="muted">(${[...new Set([...half, ...shocked])].map(esc).join(", ")})</span>` : ` <span class="muted">(mark units ⚡ or ½ on their datasheets)</span>`),
+    0: [`Battle-shock tests for ${who} units that are below half-strength${e11 ? " or already battle-shocked" : ""}: roll 2D6, pass on their Leadership or more` + (half.length || shocked.length ? ` <span class="muted">(${[...new Set([...half, ...shocked])].map(esc).join(", ")})</span>` : ` <span class="muted">(mark units ⚡ or ½ on their datasheets)</span>`),
         shocked.length ? `Units that pass stop being battle-shocked: untick ⚡ on ${shocked.map(esc).join(", ")}` : "",
         rules.length ? `Army and detachment rules: anything to choose or check now? <span class="muted">(${rules.map(esc).join(" · ")})</span>` : "",
         "Command phase abilities and Stratagems (listed below)",
@@ -3540,7 +3541,10 @@ function endTurnHtml(g){
     <div class="card stack" style="gap:8px"><b>Score ${nm}'s round ${g.round} VP</b>
       <div class="row"><label class="f grow">Primary VP${cell("vp")}</label><label class="f grow">Secondary VP${cell("sec")}</label></div>
       ${g.pri ? `<div class="small muted">Primary: <b>${esc(g.pri)}</b>. <a href="#" data-act="gmission">See how it scores</a></div>` : ""}</div>
-    ${secs.length ? `<div class="card stack" style="gap:6px"><b>${ps.mode === "fixed" ? "Fixed" : "Active"} secondaries</b>${secs.map(n => `<div class="small">• ${esc(n)}</div>`).join("")}<div class="small muted">Score, achieve or discard them in the Secondaries panel.</div></div>` : ""}
+    ${secs.length && M ? `<div class="card stack" style="gap:6px"><b>${ps.mode === "fixed" ? "Fixed" : "Active"} secondaries · tap Score to add VP</b>${secs.map(n => `<div class="actcard">${cardHtml(secByName(n), ps.mode === "fixed" ? "Fixed" : "Active", true, ps.mode)}<div class="row">${ps.mode === "fixed"
+        ? `<button class="btn small primary" data-act="gsec" data-op="score" data-p="${p}" data-n="${esc(n)}">Score VP</button>`
+        : `<button class="btn small primary" data-act="gsec" data-op="done" data-p="${p}" data-n="${esc(n)}">Achieved · score VP</button><button class="btn small" data-act="gsec" data-op="discard" data-p="${p}" data-n="${esc(n)}">Discard</button>`}</div></div>`).join("")}</div>` : secs.length ? `<div class="card stack" style="gap:6px"><b>Secondaries</b>${secs.map(n => `<div class="small">• ${esc(n)}</div>`).join("")}</div>` : ""}
+    ${M && g.pri && primList(g).find(c => c.name === g.pri) ? cardHtml(primList(g).find(c => c.name === g.pri), "Primary", false) : ""}
     <div class="card stack" style="gap:4px"><b>Before you move on</b>
       <label class="check"><input type="checkbox"><span>Any once-per-battle abilities or Stratagems used? Add them to Game notes</span></label>
       <label class="check"><input type="checkbox"><span>Battle-shocked units stay battle-shocked until their next Command phase test</span></label></div>
@@ -3798,7 +3802,10 @@ function gameAction(t){
       g.cp[p]--; remove(); ps.gone.push(n); if (ps.deck.length) ps.active.push(ps.deck.shift());
     } else if (op === "reset") { g.ps[p] = { ...blankPlayerSec(), mode: ps.mode, fixed: ps.fixed }; }
   }
-  saveGame(); render();
+  /* keep the secondaries panel under your finger: drawing cards shouldn't jump the page */
+  const box = t.closest("details.card"), key = box && box.dataset.keep, before = box ? box.getBoundingClientRect().top : null;
+  saveGame(); render(); refreshTurnEnd();
+  if (key && before != null) { const nb = document.querySelector(`details.card[data-keep="${key}"]`); if (nb) { const d = nb.getBoundingClientRect().top - before; const sc = nb.closest(".gright, .gmid, .gleft"); if (sc && sc.scrollHeight > sc.clientHeight) sc.scrollTop += d; else window.scrollBy(0, d); } }
 }
 
 /* ---- Data ---- */
@@ -3910,6 +3917,9 @@ function openSheet(kind, title, html){
   el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="sheet-h"><h2>${esc(title)}</h2><button class="iconbtn" data-act="close" data-kind="${kind}" aria-label="Close">${SVG.x}</button></div><div class="sheet-c">${html}</div></div>`;
   return el;
 }
+/* The end-of-turn sheet stays open while you score: refresh it after a score, achieve or discard. */
+function refreshTurnEnd(){ const el = $('#sheets [data-kind="turnend"]'); if (!el || !S.game) return; const c = el.querySelector(".sheet-c"), y = c ? c.scrollTop : 0, g = S.game;
+  openSheet("turnend", `End of ${g.names[g.turn === "me" ? 0 : 1]}'s turn`, endTurnHtml(g)); const c2 = el.querySelector(".sheet-c"); if (c2) c2.scrollTop = y; }
 function closeSheet(kind){ const el = $(`#sheets [data-kind="${kind}"]`); if (el) el.remove(); }
 function openPicker(){
   const l = curList(); if (!l) return;
@@ -4223,7 +4233,7 @@ document.addEventListener("click", e => {
       const v = t.dataset.v === "other" ? (parseInt(($("#scoreother")||{}).value) || 0) : +t.dataset.v;
       const r = Math.max(0, Math.min(4, g.round - 1)), sn = snapG(g); g.sec[p][r] = num(g.sec[p][r]) + v; logEv(g, `${g.names[p]}: +${v} VP from ${n}`, sn);
       if (t.dataset.a === "1") { const ps = g.ps[p]; ps.active = ps.active.filter(x => x !== n); ps.done.push(n); }
-      saveGame(); closeSheet("score"); render(); toast(`${g.names[p]}: +${v} VP from ${n} (round ${r+1})`); break;
+      saveGame(); closeSheet("score"); render(); refreshTurnEnd(); toast(`${g.names[p]}: +${v} VP from ${n} (round ${r+1})`); break;
     }
     case "gfinish": {
       if (!S.confirmFinish) { S.confirmFinish = true; render(); break; }
