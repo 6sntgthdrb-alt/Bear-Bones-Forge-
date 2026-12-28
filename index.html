@@ -826,6 +826,8 @@ body{overflow-x:clip}
 #main{will-change:auto}
 nav.tabs{position:fixed}
 nav.tabs button{min-width:0;white-space:nowrap;font-size:.63rem!important;letter-spacing:.01em!important}
+/* No double-tap zoom on phones (pinch-to-zoom still works). */
+html,body,button,a,input,select,textarea,label,summary,[data-act]{touch-action:manipulation}
 nav.tabs .tabind{position:absolute;top:0;left:0;width:calc(100% / 6);height:3px;pointer-events:none;display:flex;justify-content:center}
 nav.tabs .tabind::before{content:"";width:46%;height:3px;border-radius:0 0 3px 3px;background:var(--accent);box-shadow:0 0 10px color-mix(in srgb,var(--accent) 60%,transparent)}
 nav.tabs button{transition:transform .14s ease,color .14s}
