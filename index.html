@@ -78,7 +78,7 @@ main{flex:1;padding:14px 16px calc(90px + env(safe-area-inset-bottom))}
 .muted{color:var(--muted)}
 .small{font-size:.85rem}
 
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav.tabs button{background:none;border:0;padding:10px 0 8px;font:600 .8rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px}
 nav.tabs button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
 nav.tabs button[aria-current="page"]{color:var(--text)}
@@ -825,7 +825,8 @@ ul.tips{margin:6px 0 4px;padding-left:18px}ul.tips li{margin:4px 0;font-size:.9r
 body{overflow-x:clip}
 #main{will-change:auto}
 nav.tabs{position:fixed}
-nav.tabs .tabind{position:absolute;top:0;left:0;width:20%;height:3px;pointer-events:none;display:flex;justify-content:center}
+nav.tabs button{min-width:0;white-space:nowrap;font-size:.63rem!important;letter-spacing:.01em!important}
+nav.tabs .tabind{position:absolute;top:0;left:0;width:calc(100% / 6);height:3px;pointer-events:none;display:flex;justify-content:center}
 nav.tabs .tabind::before{content:"";width:46%;height:3px;border-radius:0 0 3px 3px;background:var(--accent);box-shadow:0 0 10px color-mix(in srgb,var(--accent) 60%,transparent)}
 nav.tabs button{transition:transform .14s ease,color .14s}
 nav.tabs.scrubbing{touch-action:none;-webkit-user-select:none;user-select:none}
@@ -932,6 +933,7 @@ body.dsmode .dsp-h{position:sticky;top:0;z-index:4;background:var(--bg);margin:0
 <nav class="tabs" id="tabs" aria-label="Sections"><span class="tabind" aria-hidden="true"></span>
   <button data-act="nav" data-v="lists"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Lists</button>
   <button data-act="nav" data-v="build"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/></svg>Build</button>
+  <button data-act="nav" data-v="units"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Datasheets</button>
   <button data-act="nav" data-v="rules"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z M5 17a3 3 0 013-3h11"/></svg>Rules</button>
   <button data-act="nav" data-v="game"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Game</button>
   <button data-act="nav" data-v="data"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
@@ -2305,8 +2307,8 @@ function fitStats(root){
 }
 document.addEventListener("toggle", e => { if (e.target.open) fitStats(e.target); }, true);
 window.addEventListener("resize", () => { clearTimeout(window._fitT); window._fitT = setTimeout(() => fitStats(), 150); });
-const TAB_ORDER = ["lists", "build", "rules", "game", "data"];
-const RULE_TABS = ["core", "brief", "army", "det", "strat", "units", "marks"];
+const TAB_ORDER = ["lists", "build", "units", "rules", "game", "data"];
+const RULE_TABS = ["core", "brief", "army", "det", "strat", "marks"];
 /* Keep the Rules tab bar scrolled so the open tab is in view. */
 function showRTab(smooth, restore){ const bar = document.querySelector(".rtabs"); if (!bar) return; if (restore && S.rtabScroll != null) bar.scrollLeft = S.rtabScroll;
   if (S.rScrub) { bar.classList.add("scrubbing"); return; } // hold the bar still while a finger is dragging along it
@@ -2319,13 +2321,13 @@ function tabInd(pos, anim){ const el = document.querySelector("#tabs .tabind"); 
 function render(){
   const l = curList();
   const gl = S.view === "game" && S.game && S.game.listId && S.lists.find(x => x.id === S.game.listId);
-  const ra = S.view === "rules" && !l ? S.rulesArmy : S.view === "game" && gl ? gl.army : (l ? l.army : null);
+  const ra = (S.view === "rules" || S.view === "units") && !l ? S.rulesArmy : S.view === "game" && gl ? gl.army : (l ? l.army : null);
   applyAccent(ra);
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.v === S.view ? "page" : "false"));
   tabInd(TAB_ORDER.indexOf(S.view), true);
   renderTop();
   const m = $("#main"); const st = window.scrollY;
-  m.innerHTML = ({ lists:viewLists, build:viewBuild, rules:viewRules, game:viewGame, data:viewData }[S.view] || viewLists)();
+  m.innerHTML = ({ lists:viewLists, build:viewBuild, units:viewUnits, rules:viewRules, game:viewGame, data:viewData }[S.view] || viewLists)();
   window.scrollTo(0, st);
   document.body.classList.toggle("dsmode", S.view === "build" && !!S.dsPage);
   fitStats(m); measureBars(); if (S.view === "rules") showRTab(false, true); if (S.view === "data") drawAccWheel();
@@ -2593,13 +2595,35 @@ function listDsHtml(l, keyPfx = ""){
         return `<div class="sec-h" style="margin-top:6px">${esc(catLabel(g, l.army))}</div>` + cards;
       }).join("");
 }
+/* Datasheets: its own tab next to Build. Your list's units with the wargear you picked, or search a whole army. */
+function viewUnits(){
+  if (!D) return needData();
+  const l = curList();
+  const army = l ? l.army : S.rulesArmy;
+  const mine = l && S.rulesMine !== false;
+  let body = "";
+  if (mine) {
+    const v = validate(l);
+    body = `<label class="check"><input type="checkbox" data-ch="rmine" checked><span>Only units in <b>${esc(l.name)}</b>, with the wargear you picked</span></label>` +
+      (l.units.length ? listDsHtml(l) : `<div class="empty">This list has no units yet.</div>`);
+  } else {
+    const q = S.rulesQ.trim().toLowerCase();
+    const sr = searchIds(army, q), ids = sr.ids;
+    body = (l ? `<label class="check"><input type="checkbox" data-ch="rmine"><span>Only units in <b>${esc(l.name)}</b>, with the wargear you picked</span></label>` : "") + `<input type="search" id="rq" data-in="rulesq" placeholder="Search ${armyName(army)} by name or ability, e.g. deep strike" value="${esc(S.rulesQ)}" aria-label="Search datasheets">
+      <div id="rqres">${dsRows(ids, false, sr.hints)}</div>`;
+  }
+  return `<div class="stack">
+    <div class="small muted">${l ? `Showing datasheets for <b style="color:var(--text)">${esc(l.name)}</b>` : `Datasheets for:`}</div>
+    ${!l ? `<select id="rarmy" data-ch="rarmy" aria-label="Army">${armyOptions().map(([g, opts]) => `<optgroup label="${esc(g)}">${opts.map(o => `<option value="${esc(o.key)}"${S.rulesArmy===o.key?" selected":""}>${esc(o.name)}</option>`).join("")}</optgroup>`).join("")}</select>` : ""}
+    ${body}</div>`;
+}
 function viewRules(){
   if (!D) return needData();
   const l = curList();
   const army = l ? l.army : S.rulesArmy;
   const det = l ? l.det : null;
-  const tabs = [["core","Core rules"],["brief","Briefing"],["army","Army"],["det","Detachment"],["strat","Stratagems"],["units","Datasheets"],["marks","★ Saved"]];
-  const mine = l && S.rulesMine !== false;
+  const tabs = [["core","Core rules"],["brief","Briefing"],["army","Army"],["det","Detachment"],["strat","Stratagems"],["marks","★ Saved"]];
+  if (!RULE_TABS.includes(S.rulesTab)) S.rulesTab = "army";
   let body = "";
   if (S.rulesTab === "brief") {
     const opp = S.game && S.game.opp, bl = briefList();
@@ -2623,15 +2647,6 @@ function viewRules(){
     body = (det ? listDets(l).map(dd => { const ds = detStrats(army, dd); return `<div class="sec-h">${esc(dd.name)}</div>` + (ds.length ? ds.map(sc).join("") : `<div class="muted">None found.</div>`); }).join("") : `<div class="muted">Choose a detachment on the Build tab to see its stratagems.</div>`) +
       `<div class="sec-h" style="margin-top:8px">Core stratagems</div>` + (core.length ? core.map(sc).join("") : `<div class="muted">None found in the data.</div>`) +
       (challengerStrats().length ? `<details class="dsub" style="margin-top:8px"><summary>Challenger stratagems · ${challengerStrats().length}</summary><div class="small muted" style="margin:4px 0 6px">Only usable while you hold the matching Challenger card, which you draw when you're behind on victory points (Chapter Approved).</div>${challengerStrats().map(sc).join("")}</details>` : "");
-  } else if (mine) {
-    const v = validate(l);
-    body = `<label class="check"><input type="checkbox" data-ch="rmine" checked><span>Only units in <b>${esc(l.name)}</b>, with the wargear you picked</span></label>` +
-      (l.units.length ? listDsHtml(l) : `<div class="empty">This list has no units yet.</div>`);
-  } else {
-    const q = S.rulesQ.trim().toLowerCase();
-    const sr = searchIds(army, q), ids = sr.ids;
-    body = (l ? `<label class="check"><input type="checkbox" data-ch="rmine"><span>Only units in <b>${esc(l.name)}</b>, with the wargear you picked</span></label>` : "") + `<input type="search" id="rq" data-in="rulesq" placeholder="Search ${armyName(army)} by name or ability, e.g. deep strike" value="${esc(S.rulesQ)}" aria-label="Search datasheets">
-      <div id="rqres">${dsRows(ids, false, sr.hints)}</div>`;
   }
   return `<div class="stack">
     <div class="small muted">${l ? `Showing rules for <b style="color:var(--text)">${esc(l.name)}</b>` : `Rules for:`}</div>
